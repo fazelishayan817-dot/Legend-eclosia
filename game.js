@@ -918,7 +918,7 @@ function summaryScreen(idx) {
       const m = G.party[i], s = SP[m.sp], st = calcStats(m);
       if (page === 1) { p.innerHTML = `<div class="sl"><img src="${monURL(m.sp, m.shiny)}" alt=""><div class="sn">${esc(monName(m))}</div><div>N.${m.lvl}</div></div>` + summaryDetails(m); return; }
       const nx = m.lvl >= LVL_CAP ? 0 : xpAt(m.sp, m.lvl + 1) - m.xp;
-      p.innerHTML = `<div class="sl"><img src="${monURL(m.sp, m.shiny)}" alt=""><div class="sn">${esc(monName(m))}${m.shiny ? ' <em>chromatique</em>' : ''}</div><div>N° ${String(s.num).padStart(3, '0')} · N.${m.lvl}</div><div>${s.types.map(typePill).join('')} ${statusPill(m.status)}</div><div class="sx">Exp. avant niveau suivant : ${nx}</div>${s.next ? `<div class="sx">Évolue au niveau ${s.evo}</div>` : ''}</div>
+      p.innerHTML = `<div class="sl"><img src="${monURL(m.sp, m.shiny)}" alt=""><div class="sn">${esc(monName(m))}${m.shiny ? ' <em>chromatique</em>' : ''}</div><div class="sdd" style="opacity:.7">A : talent et détails</div><div>N° ${String(s.num).padStart(3, '0')} · N.${m.lvl}</div><div>${s.types.map(typePill).join('')} ${statusPill(m.status)}</div><div class="sx">Exp. avant niveau suivant : ${nx}</div>${s.next ? `<div class="sx">Évolue au niveau ${s.evo}</div>` : ''}</div>
       <div class="sr"><table>${STATK.map(k => `<tr><td>${STAT_NAME[k]}</td><td>${k === 'hp' ? m.hp + '/' : ''}${st[k]}</td></tr>`).join('')}</table>
       <div class="smv">${m.moves.map(mv => { const M = MOVES[mv.id]; return `<div>${typePill(M.t)}<span>${esc(M.n)}</span><b>${mv.pp}/${M.pp}</b></div>`; }).join('')}</div></div>`;
     };
@@ -935,7 +935,7 @@ function summaryScreen(idx) {
   });
 }
 async function bagScreen(ctx) {
-  const tabs = ctx === 'battle' ? ['Soins', 'Sphères'] : ['Soins', 'Sphères', 'Objets rares'];
+  const tabs = ctx === 'battle' ? ['Soins', 'Sphères'] : ['Objets', 'Sphères', 'Objets rares'];
   let tab = 0;
   const p = el('panel bag', 0, 0, 240, 160);
   try {
@@ -1130,7 +1130,9 @@ async function startMenu() {
     if (G.keys.chrono) items.push('Voyager');
     if (typeof mondeScreen === 'function') items.push('Monde');
     if (RT.map && RT.map.kind !== 'int' && !RT.P.surf) items.push(RT.P.bike ? 'Descendre' : 'Vélo');
-    items.push('Écrits', G.name, 'Sauver', 'Options', 'Fermer');
+    items.push('Écrits');
+    if (G.flags.starter && typeof activitiesScreen === 'function') items.push('Activités');
+    items.push(G.name, 'Sauver', 'Options', 'Fermer');
     const r = await menu(items, { x: 164, y: 4, w: 72, sel });
     if (r < 0) return;
     sel = r;
@@ -1145,6 +1147,7 @@ async function startMenu() {
     else if (k === 'Monde') await mondeScreen();
     else if (k === 'Vélo' || k === 'Descendre') { RT.P.bike = k === 'Vélo'; sfx('select'); if (RT.P.bike) await say(`${G.name} enfourche son vélo.`); return; }
     else if (k === 'Écrits') await libraryScreen();
+    else if (k === 'Activités') { await activitiesScreen(); if (RT.mode !== 'overworld' || RT.busy) return; }
     else if (k === G.name) await cardScreen();
     else if (k === 'Sauver') {
       const a = await ask('Sauvegarder la partie ?');

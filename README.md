@@ -35,6 +35,33 @@ Ouvrir ensuite http://localhost:8000 dans le navigateur.
 
 La progression est enregistrée dans le navigateur (localStorage). Elle est propre à chaque adresse : une partie commencée sur une autre version du jeu ne se retrouve pas automatiquement ici.
 
+## Nouveautés
+
+- **Combats** : 187 capacités, dont 6 capacités signature (starters et légendaires), coups multiples, confusion, poison grave, précision et esquive
+- **Météo en combat** : soleil, pluie, tempête de sable et grêle, posées par des capacités ou des talents, et reprises du temps qu'il fait sur la carte
+- **Talents** : une capacité passive par lignée, visible dans le résumé (touche A)
+- **Objets à faire tenir** : baies, amulette, bandeau, lentille, écharpe, ceinture, cristaux de type (menu Équipe, puis Objet)
+- **Natures, points d'entraînement et amitié** pour chaque créature
+- **Évolutions variées** : pierres d'éveil, évolution plus tôt avec une forte amitié ou au bon moment de la journée
+- **Parchemins** : apprendre une capacité à une créature du bon type, réutilisables
+- **Menu Activités** : pension et œufs, défi du jour, succès, Tour des Échos (après 8 badges), pêche face à l'eau
+- **Rencontres selon l'heure** : plus de créatures Ombre et Esprit la nuit, plus de Lumière et Flore le jour
+- **Options** : IA experte, contraste élevé, sons écrits à l'écran, volumes de la musique et des sons, export et import de la sauvegarde
+- **Hors ligne** : une fois chargé en ligne, le jeu reste jouable sans connexion
+
+## Activer le lien du jeu (GitHub Pages)
+
+1. Sur GitHub, ouvrir le dépôt, puis **Settings** > **Pages**
+2. Source : **Deploy from a branch**, branche **main**, dossier **/ (root)**, puis **Save**
+3. Attendre quelques minutes : le jeu est en ligne à l'adresse indiquée plus haut
+
+## Tests
+
+```
+node tests/donnees.test.js       # données et formules, sans navigateur
+node tests/navigateur.test.js    # combats et activités simulés dans Chromium (Playwright requis)
+```
+
 ## Polices
 
 - Pixelify Sans (licence SIL Open Font)

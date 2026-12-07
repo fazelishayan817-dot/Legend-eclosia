@@ -330,7 +330,8 @@ function aiMove() {
   const opts = f.moves.filter(mv => mv.pp > 0);
   if (!opts.length) return 'lutte';
   if (B.kind === 'wild' && !B.legend) return pick(Math.random, opts).id;
-  const smart = B.trainer && (B.trainer.cls === 'leader' || B.trainer.cls === 'elite' || B.trainer.cls === 'champion' || B.trainer.cls === 'ancien' || B.trainer.cls === 'boss' || B.legend) ? 0.9 : 0.65;
+  let smart = B.trainer && (B.trainer.cls === 'leader' || B.trainer.cls === 'elite' || B.trainer.cls === 'champion' || B.trainer.cls === 'ancien' || B.trainer.cls === 'boss' || B.legend) ? 0.9 : 0.65;
+  if (G.opts && G.opts.expertAI && B.kind === 'trainer') smart = 1;
   if (Math.random() > smart) return pick(Math.random, opts).id;
   const fst = calcStats(f);
   let best = null, bs = -1;
