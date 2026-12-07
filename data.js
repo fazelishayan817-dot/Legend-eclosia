@@ -629,7 +629,7 @@ function calcStats(m) {
   }
   return st;
 }
-function maxHp(m) { return calcStats(m).hp; }
+function maxHp(m) { return calcStats(m).hp * (m._giant > 0 ? 2 : 1); }
 function makeMon(sp, lvl, opt = {}) {
   const iv = {};
   for (const k of STATK) iv[k] = opt.goodIv ? rnd(16, 31) : rnd(0, 31);

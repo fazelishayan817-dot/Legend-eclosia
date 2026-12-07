@@ -174,6 +174,7 @@ async function battleMain() {
     await foePower();
     const act = await chooseAction();
     let fMove = aiMove();
+    if (act.t !== 'move') { B.bloomPending = false; B.giantPending = false; }
     if (act.t === 'run') {
       if (B.kind !== 'wild') { await bsay('Impossible de fuir un combat de dresseur !'); continue; }
       B.runs++;
@@ -421,8 +422,8 @@ async function doMove(side, id) {
     await animHp(side === 'p' ? 'me' : 'foe', f0, user.hp); await bsay(`${uname} subit le contrecoup !`, 900);
   }
   if (tgt.hp > 0) {
+    if (tgt.status === 'frz' && M.t === 'feu') { tgt.status = null; renderHud(tside === 'p' ? 'me' : 'foe'); await bsay(`${tname} n'est plus gelé !`); }
     if (fx.st && Math.random() * 100 < (fx.ch || 100) && canStatus(tgt, fx.st)) await inflict(tside, fx.st);
-    if (fx.st === undefined && tgt.status === 'frz' && M.t === 'feu') { tgt.status = null; await bsay(`${tname} n'est plus gelé !`); }
     if (fx.foe && Math.random() * 100 < (fx.fch || 100)) await applyStages(tside, fx.foe);
     if (fx.flinch && B.first && Math.random() * 100 < fx.flinch) B.flinch[tside] = true;
   }
@@ -616,7 +617,7 @@ async function doGiant(side) {
   const m = side === 'p' ? pm() : fm(), s = side === 'p' ? B.spr.p : B.spr.f;
   sfx('super'); const from = m.hp;
   await tween(600, k => { s.scale = 1 + 0.35 * k; B.screenFlash = 0.4 * Math.sin(k * Math.PI); }); B.screenFlash = 0;
-  m._giant = 3; m.hp = Math.min(maxHp(m), m.hp * 2);
+  m._giant = 3; m.hp = Math.min(maxHp(m), m.hp * 2); // maxHp double tant que _giant > 0
   await animHp(side === 'p' ? 'me' : 'foe', from, m.hp);
   await bsay(`${monName(m)} devient colossal ! Ses PV doublent pendant trois tours.`, 1300);
 }
