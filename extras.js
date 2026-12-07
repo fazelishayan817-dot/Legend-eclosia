@@ -140,7 +140,8 @@ wildBattle = function (sp, lvl) {
       const add = t => { if (Array.isArray(t)) tables.push(...t); };
       const EN = m.encAt && RT.P ? m.encAt(RT.P.x, RT.P.y) : m.enc;
       if (EN) { add(EN.grass); add(EN.water); add(EN.cave); }
-      const cand = tables.map(e => e[0]).filter(id => SP[id] && SP[id].types.some(t => fav.includes(t)));
+      const night = timeOfDay() === 'night';
+      const cand = tables.filter(e => !e[4] || (e[4] === 'n') === night).map(e => e[0]).filter(id => SP[id] && SP[id].types.some(t => fav.includes(t)));
       if (cand.length) sp = cand[Math.floor(Math.random() * cand.length)];
     }
   } catch (e) { console.error(e); }
