@@ -311,7 +311,7 @@ function onArrive() {
       if (SOLID.has(tileAt(cx, cy)) || npcAt(cx, cy)) break;
     }
   }
-  if (G.repel > 0) { G.repel--; if (G.repel === 0) { run(() => say("L'effet de la Repousse est terminé.")); return; } }
+  if (G.repel > 0) { G.repel--; if (G.repel === 0) { run(() => say("L'effet de l'Encens est terminé.")); return; } }
   const t = tileAt(P.x, P.y);
   let table = null, rate = 0;
   const EN = m.encAt ? m.encAt(P.x, P.y) : m.enc;
@@ -707,7 +707,7 @@ const SCRIPTS = {
     if (!G.flags.lierre) {
       await say(["Ah ! Un·e champion·ne des Quatre Terres. Je suis le Prof. Lierre. Sauge et moi avons étudié ensemble.", "J'ai quitté les Quatre Terres pour comprendre Éclosia. Le Zénith, la Graine... et Éveillon, le gardien de l'Éveil, qui fait passer le monde du rêve au réel.", "Les vieilles légendes parlent aussi d'Aubéris, qui appelle le jour, et de Nocturnis, qui veille sur la nuit. Je crois qu'ils se cachent encore quelque part.", "Si l'Ordre Racine cherche Éveillon, il faut que tu atteignes le Mont Éveil avant lui. Prends ceci."], { speaker: sp });
       addItem('hypersphere', 5); addItem('bonbon', 2); sfx('item'); G.flags.lierre = 1;
-      await say("Tu reçois 5 Hyper Sphères et 2 Bonbons !");
+      await say("Tu reçois 5 Sphères Prisme et 2 Bonbons !");
       await say("Et ceci : un Bracelet d'Éclat. Il réagit aux cristaux de chaque type. Les champions d'arène en gardent un, sans le savoir.", { speaker: sp });
       G.keys.bracelet = 1; sfx('badge');
       const got = [...new Set(GYMS.filter((gy, i) => G.badges[i]).map(gy => gy.type))].filter(t => giveCrystal(t, true));
@@ -796,10 +796,18 @@ async function learnMove(m, id, inBattle) {
   }
   await sy(`${n} n'a pas appris ${M.n}.`);
 }
+// Évolution : au niveau prévu, ou plus tôt avec une forte amitié (10 niveaux) ou au bon moment de la journée (5 niveaux)
+function evoReady(m) {
+  const s = SP[m.sp]; if (!s.next || !s.evo) return false;
+  if (m.lvl >= s.evo) return true;
+  if (amiOf(m) >= 220 && m.lvl >= s.evo - 10) return true;
+  const nt = SP[s.next].types, tod = timeOfDay();
+  if (m.lvl >= s.evo - 5 && ((nt.includes('ombre') && tod === 'night') || (nt.includes('lumiere') && (tod === 'day' || tod === 'morning')))) return true;
+  return false;
+}
 async function evolveCheck(list) {
   for (const m of new Set(list)) {
-    const s = SP[m.sp];
-    if (s.next && m.lvl >= s.evo && m.hp > 0) await evolveScene(m);
+    if (m.hp > 0 && evoReady(m)) await evolveScene(m);
   }
 }
 async function evolveScene(m) {
@@ -865,10 +873,11 @@ function partyScreen(o = {}) {
             close(sel); return;
           }
           h.lock = true;
-          const r = await menu(['Résumé', 'Déplacer', 'Retour'], { x: 168, y: 96, w: 68 });
+          const r = await menu(['Résumé', 'Objet', 'Déplacer', 'Retour'], { x: 168, y: 84, w: 68 });
           h.lock = false;
           if (r === 0) { h.lock = true; await summaryScreen(sel); h.lock = false; render(); }
-          if (r === 1) { swapFrom = sel; render(); }
+          if (r === 1) { h.lock = true; await heldMenu(G.party[sel]); h.lock = false; render(); }
+          if (r === 2) { swapFrom = sel; render(); }
         }
       },
     };
@@ -876,12 +885,38 @@ function partyScreen(o = {}) {
     uiPush(h);
   });
 }
+// Objet tenu : donner, échanger ou reprendre
+async function heldMenu(m) {
+  if (m.item) {
+    const r = await ask(`${monName(m)} tient : ${ITEMS[m.item].n}. Le reprendre ?`);
+    if (r === 0) { addItem(m.item); await say(`Tu reprends ${ITEMS[m.item].n}.`); delete m.item; }
+    return;
+  }
+  const list = ITEM_ORDER.filter(k => G.bag[k] > 0 && ITEMS[k].k === 'held');
+  if (!list.length) return say("Tu n'as aucun objet à faire tenir. On en trouve dans les boutiques.");
+  const i = await menu(list.map(k => ({ label: ITEMS[k].n, right: '× ' + G.bag[k] })), { x: 60, y: 4, w: 176, rows: 8, title: 'Faire tenir quel objet ?' });
+  if (i < 0) return;
+  giveHeld(m, list[i]); await say(`${monName(m)} tient maintenant : ${ITEMS[list[i]].n}.`);
+}
+function giveHeld(m, k) { if (m.item) addItem(m.item); m.item = k; G.bag[k]--; if (!G.bag[k]) delete G.bag[k]; }
+const AMI_TXT = a => a >= 220 ? 'Inséparable' : a >= 150 ? 'Très attaché' : a >= 100 ? 'Confiant' : a >= 50 ? 'En confiance' : 'Méfiant';
+function summaryDetails(m) {
+  const t = TALENTS[talentOf(m)], nat = natureOf(m), ev = m.ev || {};
+  const natTxt = nat[1] ? `${nat[0]} (+${STAT_NAME[nat[1]]}, -${STAT_NAME[nat[2]]})` : `${nat[0]} (neutre)`;
+  return `<div class="sdet"><div><b>Talent</b> ${esc(t.n)}</div><div class="sdd">${esc(t.d)}</div>
+    <div><b>Nature</b> ${esc(natTxt)}</div>
+    <div><b>Objet</b> ${m.item ? esc(ITEMS[m.item].n) : 'aucun'}</div>
+    <div><b>Amitié</b> ${AMI_TXT(amiOf(m))}</div>
+    <div><b>Entraînement</b> ${STATK.map(k => `${STAT_NAME[k]} ${ev[k] || 0}`).join(' · ')} (${peTotal(m)}/${PE_TOTAL})</div>
+    <div class="sdd">A : retour aux statistiques · B : fermer</div></div>`;
+}
 function summaryScreen(idx) {
   return new Promise(res => {
     const p = el('panel summ', 0, 0, 240, 160);
-    let i = idx;
+    let i = idx, page = 0;
     const render = () => {
       const m = G.party[i], s = SP[m.sp], st = calcStats(m);
+      if (page === 1) { p.innerHTML = `<div class="sl"><img src="${monURL(m.sp, m.shiny)}" alt=""><div class="sn">${esc(monName(m))}</div><div>N.${m.lvl}</div></div>` + summaryDetails(m); return; }
       const nx = m.lvl >= LVL_CAP ? 0 : xpAt(m.sp, m.lvl + 1) - m.xp;
       p.innerHTML = `<div class="sl"><img src="${monURL(m.sp, m.shiny)}" alt=""><div class="sn">${esc(monName(m))}${m.shiny ? ' <em>chromatique</em>' : ''}</div><div>N° ${String(s.num).padStart(3, '0')} · N.${m.lvl}</div><div>${s.types.map(typePill).join('')} ${statusPill(m.status)}</div><div class="sx">Exp. avant niveau suivant : ${nx}</div>${s.next ? `<div class="sx">Évolue au niveau ${s.evo}</div>` : ''}</div>
       <div class="sr"><table>${STATK.map(k => `<tr><td>${STAT_NAME[k]}</td><td>${k === 'hp' ? m.hp + '/' : ''}${st[k]}</td></tr>`).join('')}</table>
@@ -892,7 +927,8 @@ function summaryScreen(idx) {
       press(b) {
         if (b === 'up' || b === 'left') { i = (i - 1 + G.party.length) % G.party.length; sfx('move'); render(); }
         else if (b === 'down' || b === 'right') { i = (i + 1) % G.party.length; sfx('move'); render(); }
-        else if (b === 'a' || b === 'b') { sfx('cancel'); uiPop(h); p.remove(); res(); }
+        else if (b === 'a') { page ^= 1; sfx('select'); render(); }
+        else if (b === 'b') { sfx('cancel'); uiPop(h); p.remove(); res(); }
       },
     };
     uiPush(h);
@@ -905,7 +941,7 @@ async function bagScreen(ctx) {
   try {
     while (true) {
       const list = tab === 2 ? Object.keys(KEY_ITEMS).filter(k => G.keys[k]) : ITEM_ORDER.filter(k => G.bag[k] > 0 && ((ITEMS[k].k === 'ball') === (tab === 1)));
-      if (ctx === 'battle' && tab === 0) for (let k = list.length - 1; k >= 0; k--) if (['repel', 'candy'].includes(ITEMS[list[k]].k)) list.splice(k, 1);
+      if (ctx === 'battle' && tab === 0) for (let k = list.length - 1; k >= 0; k--) if (['repel', 'candy', 'held', 'stone', 'tm'].includes(ITEMS[list[k]].k)) list.splice(k, 1);
       p.innerHTML = `<div class="btabs">${tabs.map((t, i) => `<span class="${i === tab ? 'on' : ''}">${t}</span>`).join('')}<small>Gauche / droite</small></div><div class="bdesc" id="bdesc"></div>`;
       const desc = p.querySelector('#bdesc');
       const items = list.length ? list.map(k => tab === 2 ? { label: KEY_ITEMS[k].n, right: k === 'partage' ? (G.opts.share !== false ? 'Actif' : 'Inactif') : '' } : { label: ITEMS[k].n, right: '× ' + G.bag[k] }) : [{ label: '(vide)', disabled: true }];
@@ -948,9 +984,26 @@ async function bagScreen(ctx) {
       }
       if (it.k === 'ball') { await say("Les Sphères s'utilisent pendant un combat contre une créature sauvage."); continue; }
       if (it.k === 'repel') { G.repel = it.steps; G.bag[r]--; if (!G.bag[r]) delete G.bag[r]; sfx('item'); await say(`Tu utilises ${it.n}. Les créatures faibles vont t'éviter.`); continue; }
-      const ti = await partyScreen({ mode: 'pick', title: `Utiliser ${it.n} sur quelle créature ?` });
+      const ti = await partyScreen({ mode: 'pick', title: `${it.k === 'held' ? 'Donner' : 'Utiliser'} ${it.n} ${it.k === 'held' ? 'à' : 'sur'} quelle créature ?` });
       if (ti < 0) continue;
       const m = G.party[ti];
+      if (it.k === 'held') {
+        if (m.item && (await ask(`${monName(m)} tient déjà ${ITEMS[m.item].n}. Échanger ?`)) !== 0) continue;
+        giveHeld(m, r); await say(`${monName(m)} tient maintenant : ${it.n}.`); continue;
+      }
+      if (it.k === 'tm') {
+        if (!canLearnParch(m, it.mv)) { await say(`${monName(m)} ne peut pas apprendre ${MOVES[it.mv].n}.`); continue; }
+        if (m.moves.some(mv => mv.id === it.mv)) { await say(`${monName(m)} connaît déjà ${MOVES[it.mv].n}.`); continue; }
+        p.hidden = true; await learnMove(m, it.mv, false); p.hidden = false; continue;
+      }
+      if (it.k === 'stone') {
+        const s = SP[m.sp];
+        if (!s.next || !SP[s.next].types.includes(it.st) || m.lvl < s.evo - 10) { await say("Ça n'aura aucun effet."); continue; }
+        G.bag[r]--; if (!G.bag[r]) delete G.bag[r];
+        const before = m.sp; p.hidden = true; await evolveScene(m); p.hidden = false;
+        if (m.sp === before) addItem(r); // évolution annulée : la pierre est rendue
+        continue;
+      }
       if (it.k === 'candy') {
         if (m.lvl >= LVL_CAP) { await say("Ça n'aura aucun effet."); continue; }
         G.bag[r]--; if (!G.bag[r]) delete G.bag[r];

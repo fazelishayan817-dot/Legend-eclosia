@@ -198,7 +198,7 @@ async function ievRun(ev) {
     if (res === 'lose') { await whiteout(); G.flags[ev.k] = 0; return; }
     await say("Le petit garçon court se réfugier dans les bras de sa sœur.");
     await say("Merci, merci ! Prends ça, c'est tout ce qu'on a de précieux.", { speaker: 'Grande sœur' });
-    addItem('hypersphere', 2); addItem('superbaume', 1); sfx('item'); await say("Tu reçois 2 Hyper Sphères et 1 Super Baume !");
+    addItem('hypersphere', 2); addItem('superbaume', 1); sfx('item'); await say("Tu reçois 2 Sphères Prisme et 1 Super Baume !");
     return;
   }
   // enquête : trois indices à trouver sur la route, puis le coupable

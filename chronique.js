@@ -1125,7 +1125,7 @@ Object.assign(STORY_POST, {
       FACE('Nova', "Sillon court toujours. Dans l'An 31, il dirige le Chœur. Ce qu'on a arrêté ici, on l'a seulement retardé. ... Ça compte quand même. Vingt-sept personnes, ça compte."),
     ]);
     G.flags.sauleSaved = 1; addItem('bonbonmax', 3); addItem('totalsoin', 5);
-    await say("Tu reçois 3 Bonbons Stellaires et 5 Total Soin. La Sainte Table est renversée.");
+    await say("Tu reçois 3 Bonbons Stellaires et 5 Panacées. La Sainte Table est renversée.");
     resume(); saveGame(true);
   },
 });

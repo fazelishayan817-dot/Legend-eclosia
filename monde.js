@@ -384,7 +384,7 @@ Object.assign(STORY_POST, {
       { pic: 'past', t: "« Tu sais pourquoi je pars, toi ? » Tu réfléchis. Puis tu dis : « Va voir le monde. Tu reviendras quand Bourg-Aurore aura besoin de toi. Et quand elle aussi. »" },
       { pic: 'past', t: "Ton toi du passé regarde Nova, plus loin, qui fait semblant de ne pas écouter. Il rougit. « D'accord. Je reviendrai. »" },
       FACE('Nova', "(Dans ton temps, plus tard, au bout du Lien :) Alors c'était toi, l'étranger·e qui t'avait convaincu·e de partir ? Tu t'es manqué·e à toi-même. Et tu m'as manqué. Voilà, c'est dit.")]);
-    addItem('hypersphere', 5); sfx('item'); await say("Tu reçois 5 Hyper Sphères. Le temps se referme doucement.");
+    addItem('hypersphere', 5); sfx('item'); await say("Tu reçois 5 Sphères Prisme. Le temps se referme doucement.");
   },
 });
 

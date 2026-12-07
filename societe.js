@@ -287,8 +287,8 @@ function govEffectText(c, k) {
     natifs: "Le ferry sera plus contrôlé, et les produits importés coûteront plus cher à Éclosia.",
     ateliers: "Les Baumes et les soins de base baissent de prix dans les Quatre Terres.",
     commune: "Les Baumes et les soins de base baissent de prix à Éclosia.",
-    verte: "Les Repousses et les objets naturels baissent de prix ; les usines installent des filtres.",
-    gardiens: "Les Repousses et les objets naturels baissent de prix ; les chantiers ralentissent près de la Graine.",
+    verte: "Les Encens et les objets naturels baissent de prix ; les usines installent des filtres.",
+    gardiens: "Les Encens et les objets naturels baissent de prix ; les chantiers ralentissent près de la Graine.",
     large: "Le passage du ferry devient gratuit et les prix baissent un peu partout dans les Quatre Terres.",
     pionniers: "Les Sphères baissent de prix et les chantiers accélèrent à Éclosia.",
   })[k] || '';
