@@ -143,6 +143,87 @@
     const r = rumourNext(id); if (r) await say(r, { speaker: 'Guide' });
   };
 
+  /* ---------- Chaque arène fait avancer l'histoire ---------- */
+  // après le badge, le champion partage ce qu'il sait de la menace, puis la prochaine étape s'affiche
+  const GYM_STORY = [
+    "Les racines sous Clairsemis tremblent depuis des semaines. Le Sceau du Pré faiblit, et des gens en noir rôdent dans les bois. Ouvre l'œil.",
+    "Dans la roche de Mousselande, j'ai trouvé des éclats de Sceau. Quelqu'un les arrache, un par un. Le Passeur des Coutures en sait sûrement plus que moi.",
+    "Mes filets ramènent des choses étranges : des racines qui brillent, venues de l'autre côté de la mer. Éclosia souffre, elle aussi.",
+    "La nuit dernière, toute la ville a perdu le courant. Ce n'était pas une panne. On aurait dit que quelque chose aspirait l'énergie du sol.",
+    "Ces sbires au soleil noir parlaient d'éveiller le Zénith. Si c'est vrai, la Tour du Zénith sera leur prochaine cible.",
+    "Les mirages du désert montrent parfois l'autre continent. Hier, j'y ai vu une Graine immense, qui battait comme un cœur.",
+    "Sous la glace de Givrecime dort un fragment de Sceau. Je l'ai entendu craquer. Il ne tiendra pas éternellement.",
+    "Les dragons volent bas depuis des jours. Ils sentent la Triade s'agiter. La Tour du Zénith t'attend : montre à la Ligue ce que tu as appris.",
+    "Bienvenue à Éclosia. Ici, tout tourne grâce à la sève de la Graine-Monde. Ceux qui veulent la couper le savent très bien.",
+    "Ce pétale vient de la Graine-Monde. Il y en a six. On dit qu'ensemble, ils ouvrent le chemin du Cœur de la Graine.",
+    "Valmont a tenu bon, mais ce n'était qu'un début. L'Ordre Racine veut le Cœur de la Graine. Les pétales en sont la clé.",
+    "Des dresseurs d'ici ont rejoint l'Ordre Racine. Ils disent que la Graine nous a pris quelque chose. Je ne sais plus quoi penser.",
+    "Les érables ont rougi la nuit de la Germination. Ils se souviennent. Ce qui se prépare plus au nord les fait encore trembler.",
+    "La Pr Ysée dit que la Graine rêve, elle aussi. Et que ses rêves deviennent agités. Garde la tête froide.",
+    "Les courants changent de sens depuis une semaine. On dirait que quelque chose tire la mer vers le cœur du continent.",
+    "Tu as réuni les pétales. Le chemin du Cœur de la Graine s'ouvre. Ceux qui l'attendent là-bas ne te feront pas de cadeau.",
+    "L'An 31... Le monde a brûlé parce que personne n'a arrêté l'Hiver à temps. Toi, tu viens d'avant. Tu peux encore peser dans la balance.",
+    "Les Cendrés racontent qu'une Reine d'Hiver dort sous la Nécropole. Certains disent que c'est elle qui a éteint le soleil.",
+    "Les derniers bateaux du port emmènent les Éclos vers le nord. Quelqu'un les traque. Je crois que c'est le Chœur.",
+    "Les fleurs de la Verrière poussent encore, malgré la cendre. Elles se tournent toutes vers la Nécropole, comme si quelqu'un les appelait.",
+    "Mes relevés pointent tous vers la même chose : l'Hiver n'est pas une catastrophe naturelle. Quelqu'un l'a provoqué.",
+    "Le Cratère Lisière porte encore la marque de ceux qui ont fait ça. L'emblème du Chœur, gravé dans la roche fondue.",
+    "L'Observatoire capte un battement sous la Nécropole. La Reine d'Hiver est vivante. Et elle souffre.",
+    "Tu as tous les badges de l'An 31. La Nécropole s'ouvre. Descends jusqu'à son cœur : la Reine d'Hiver t'attend.",
+    "Verdeval est une des Terres voisines, détachées par la Couture. Le Sceau du Pré les tient encore attachées. Il faut le protéger.",
+    "Le vent de Pré-Lumière porte des voix étrangères. Quelqu'un cherche les fragments des Sceaux, Terre après Terre.",
+    "Le Sceau de l'Écume est gardé par Odile, à Île-Basse. Des gens de la Chaîne lui tournent autour. Ne tarde pas.",
+    "Les récifs d'Azurie se souviennent de la nuit où la mer a tout englouti. Certains ne l'ont jamais pardonné.",
+    "Ferrhaven forge des chaînes, au sens propre. L'armateur Morne en commande par tonnes. On devine pourquoi.",
+    "Le Sceau du Rouage est à Dunelis. Le désert l'a presque enterré. Et la Chaîne creuse déjà.",
+    "Le lac reflète l'autre côté de la Couture. Un jour, les Terres voisines se recolleront. Ou se déchireront pour de bon.",
+    "Seize badges. Les Terres voisines te font confiance. La Ligue de la Tour du Zénith t'attend.",
+  ];
+  function nextStepText() {
+    const m = RT.map, cur = m ? (m.kind === 'int' ? m.parent : m.id) : null, g = cur ? currentGoal(cur) : null;
+    return g && g.txt ? 'Prochaine étape : ' + g.txt : null;
+  }
+  const _postR = postTrainer;
+  postTrainer = async function (n, tr) {
+    const r = await _postR(n, tr);
+    if (tr && tr.leader != null && GYM_STORY[tr.leader]) {
+      await say(GYM_STORY[tr.leader], { speaker: GYMS[tr.leader].leader });
+      const t = nextStepText(); if (t) { sfx('item'); await say(t, { speaker: 'Chronique' }); }
+    } else if (n && n.villain) {
+      const t = nextStepText(); if (t) await say("Puisque tu insistes... " + t.replace('Prochaine étape : ', ''), { speaker: trLabel(tr) });
+    }
+    return r;
+  };
+
+  /* ---------- Chaque ville fait avancer l'histoire ---------- */
+  // villes sans scène : à la première visite, un habitant raconte où en est la menace et vers qui aller
+  const MALE = ['Épine', 'Dorn', 'Vex'];
+  function townScene(id) {
+    const rk = REGION_OF[id], f = typeof FRAG_BY_REG !== 'undefined' ? FRAG_BY_REG[rk] : null, m = getMap(id), L = [];
+    if (f) {
+      const done = typeof fragDone === 'function' && fragDone(f.i);
+      const ag = f.agent && STORY_TRAINERS[f.agent];
+      if (ag && !G.flags['st_' + f.agent] && !done) { const il = MALE.includes(ag.name) ? 'il' : 'elle'; L.push(`${ag.name} est passé${il === 'il' ? '' : 'e'} par ${TOWNS[id].name} avec sa bande. ${il[0].toUpperCase() + il.slice(1)} cherchait le ${f.sceau}, puis ${il} est reparti${il === 'il' ? '' : 'e'} vers ${TOWNS[f.agentTown].name}.`); }
+      else if (!done) L.push(`${f.keeper} garde le ${f.sceau}, à ${TOWNS[f.last].name}. Ces derniers temps, des inconnus posent beaucoup de questions sur cet endroit.`);
+      else L.push(`Depuis que le ${f.sceau} est en sécurité, ${f.land} respire enfin. On parle de toi dans toutes les maisons.`);
+    } else if (rk === 'neo') {
+      L.push("Le Chœur de l'Hiver prêche dans toutes les villes du Nouveau Monde. Ils disent que l'Hiver attend son heure à la Citadelle Zénith.");
+    } else return null;
+    if (m.villain && !G.flags[m.villain.flag]) L.push("Un de leurs hommes traîne encore sur la place. Chasse-le, il lâchera peut-être ce qu'ils préparent.");
+    return L;
+  }
+  if (typeof MAP_EVENTS !== 'undefined') {
+    const install = () => { for (const id of Object.keys(TOWNS)) {
+      const rk = REGION_OF[id]; if (!(rk && (rk.startsWith('qt') || rk === 'neo')) || MAP_EVENTS[id] || TOWNS[id].gym != null) continue;
+      MAP_EVENTS[id] = { flag: 'rc_' + id, mine: 1, cond: () => { if (!G) return false; const m = getMap(id); return !m.npcs.some(n => n.story) && !!townScene(id); }, async run() {
+        const L = townScene(id); if (!L) return;
+        for (const l of L) await say(l, { speaker: 'Habitant·e' });
+        const t = nextStepText(); if (t) await say(t, { speaker: 'Chronique' });
+      } };
+    } };
+    if (document.readyState === 'complete') setTimeout(install, 0); else addEventListener('load', () => setTimeout(install, 0));
+  }
+
   /* ---------- Bandeau à l'entrée d'une ville ---------- */
   const _enterR = enterMap;
   enterMap = async function (id, ...rest) {
