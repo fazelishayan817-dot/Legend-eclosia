@@ -93,3 +93,56 @@ body { font-family: var(--pix); }
 #ui .smlist .mi span { display: flex; align-items: center; gap: calc(var(--px) * 3); }
 #ui .smlist .mi svg { width: calc(var(--px) * 8.5); height: calc(var(--px) * 8.5); flex: none; fill: none; stroke: var(--c); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #ui .smlist .mi.sel svg { stroke: #ffe9a8; }
+
+/* ============================================================
+   PALETTE ÉCLOSIA : cases beige crème, esthétique chaude et moderne
+   (crème, sable, caramel, terracotta) à la place du noir et jaune
+   ============================================================ */
+:root, #ui, #objx, #radarx, #clockx {
+  --ink: #3a2e24; --accent: #c4673f; --dawn: #b8683c;
+  --glass: rgba(250, 243, 232, 0.92); --glass-b: rgba(196, 160, 120, 0.45);
+  --paper: rgba(250, 243, 232, 0.94); --line: rgba(196, 160, 120, 0.45);
+  --muted: #8b7560; --dim: #8b7560;
+}
+#ui .dlg, #ui .menu, #ui .hud, #ui .btext, #ui .loc, #ui .toast, #ui .money, #ui .qty, #ui .sdesc, #ui .saveinfo, #ui .minfo, #ui .pcprev, #objx {
+  background: linear-gradient(165deg, rgba(253, 248, 240, 0.95) 0%, rgba(244, 233, 216, 0.94) 100%);
+  color: #3a2e24; border: 1px solid rgba(196, 160, 120, 0.5);
+  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+  box-shadow: 0 calc(var(--px, 1px) * 3) calc(var(--px, 1px) * 12) rgba(70, 40, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+#objx { color: #3a2e24; } #objx .oh b { color: #8b7560; } #objx .od { color: #c4673f; }
+#clockx { background: rgba(250, 243, 232, 0.9); color: #5a4232; border-color: rgba(196, 160, 120, 0.55); }
+#ui .panel { background: linear-gradient(170deg, rgba(252, 246, 236, 0.98), rgba(240, 228, 210, 0.98)); color: #3a2e24; }
+#ui .dlg .spk { background: #c4673f; color: #fff8ef; box-shadow: 0 calc(var(--px) * 1) calc(var(--px) * 4) rgba(120, 60, 30, .25); }
+#ui .loc { color: #b8683c; }
+#ui .mi, #ui .gi { color: #3a2e24; }
+#ui .mi.dis, #ui .gi.dis { color: rgba(58, 46, 36, 0.38); }
+#ui .mi.sel, #ui .gi.sel, #ui .menu.grid .gi.sel,
+#ui .menu .mi.sel, #ui .cl .mi.sel, #ui .grid .gi.sel { background: rgba(196, 103, 63, 0.15) !important; color: #8a3f1e !important; }
+#ui .mi.sel span, #ui .gi.sel span { color: #8a3f1e !important; }
+#ui .mi.sel::before, #ui .gi.sel::before { border-left-color: #c4673f !important; filter: none !important; }
+#ui .bar { background: rgba(90, 60, 40, 0.16); }
+#ui .xpb { background: rgba(90, 60, 40, 0.12); }
+#ui .hpl b { color: #c4673f; }
+#ui .pslot { background: rgba(255, 255, 255, 0.55); border-color: rgba(196, 160, 120, 0.4); color: #3a2e24; }
+#ui .pslot.sel { border-color: #c4673f; box-shadow: 0 0 0 calc(var(--px) * .8) rgba(196, 103, 63, .45); }
+#ui .pslot.swap { background: rgba(196, 103, 63, 0.14); }
+#ui .sr td { border-bottom-color: rgba(120, 90, 60, 0.15); }
+#ui .acard { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(196, 160, 120, .4); }
+#ui .namep input { background: #fffaf2; color: #3a2e24; }
+#ui .looks button { background: rgba(255, 255, 255, .6); } #ui .looks button.on { background: rgba(196, 103, 63, 0.18); border-color: #c4673f; }
+#ui #go { background: #c4673f; color: #fff8ef; }
+#ui .sdet b { color: #b8683c; }
+#ui .portrait { background: radial-gradient(circle at 50% 35%, #fff4e4 0%, #e9d6bb 75%); box-shadow: 0 0 0 1px rgba(196,160,120,.6), 0 calc(var(--px) * 3) calc(var(--px) * 10) rgba(70,40,20,.2); }
+.savebox { background: #fbf4e8 !important; color: #3a2e24 !important; border-color: #c4673f !important; }
+.savebox button { background: #c4673f !important; color: #fff8ef !important; }
+
+/* coque et page : tons chauds (espresso, caramel) pour aller avec les cases beige */
+:root { --night: #2a1d15; --shell: #8a5a3c; --shell-hi: #b07a52; }
+body { background: radial-gradient(120% 80% at 50% 0%, #5a3a28 0%, #2a1d15 60%) !important; }
+html.land #app::before, html.land #app::after { background: linear-gradient(160deg, #b07a52, #8a5a3c 60%, #6e452d) !important; }
+#gps { background: linear-gradient(170deg, #fbf4e8, #efe1cb) !important; box-shadow: inset 0 0 0 1px rgba(196,160,120,.6), 0 6px 18px rgba(40,20,10,.3) !important; }
+#gps .gn { color: #b8683c; } #gps .gr { color: #8b7560; } #gps .gg { color: #3a2e24; } #gps .gnav { color: #c4673f; }
+#gps .gmap { box-shadow: 0 0 0 2px #e2d0b4, 0 0 0 3px #b07a52 !important; background: #e9dcc6 !important; }
+#help { color: #e9d9c4; }
+#help kbd { background: #8a5a3c; border-color: #b07a52; color: #fff4e6; }
