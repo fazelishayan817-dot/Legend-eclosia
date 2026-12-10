@@ -40,8 +40,104 @@
     m._intFixed = true;
     return m;
   }
+  /* ---------- Sols selon le bâtiment ---------- */
+  const FLOOR_OF = { center: 'carrelage', lab: 'carrelage', shop: 'carrelage', factory: 'beton', office: 'moquette', mall: 'marbre', mall2: 'marbre', home: 'bois' };
+  function floorFor(id, sub) {
+    if (FLOOR_OF[sub]) return FLOOR_OF[sub];
+    if (sub === 'house' || sub === 'res') return ['bois', 'clair', 'tomette', 'sombre'][(hashStr(id + ':sol') >>> 0) % 4];
+    return null;
+  }
+
+  /* ---------- Grand centre commercial : rez-de-chaussée et étage ---------- */
+  // 0 portant, 5 banc, 6 fontaine, 7 escalator, 8 vitrine, 9 enseigne ; boutiques en alcôves, fontaine au centre de l'atrium
+  const MALL_RDC = [
+    'wwwwwwwwwwwwwwwwwwwwwwwww',
+    'w9999w9999wwwww9999w9999w',
+    'w0o00wHoHHwp7pwvovvwBoBBw',
+    'wccoowccoowp7pwccoowccoow',
+    'w0oo0wooHowp7pwoo8owooBow',
+    'ooooooooooooooooooooooooo',
+    'ooooooooooooooooooooooooo',
+    'oKKKKooooo' + 'p5o5p' + 'oooooooooo',
+    'ZooooKoooo' + 'o666o' + 'ooo8oo8ooo',
+    'occccooooo' + 'o666o' + 'oooooooooo',
+    'oooooooooo' + 'p5o5p' + 'oooooooooo',
+    'ohthohthoo' + 'ooooo' + 'oooccccooo',
+    'oooooooooo' + 'ooooo' + 'oooooooooo',
+    'ohthohthoo' + 'ooooo' + 'oo55oo55oo',
+    'pyoooooooooooooooooooooyp',
+    'poooooooooookooooooooooop',
+  ];
+  const MALL_ETG = [
+    'wwwwwwwwwwwwwwwwwwwwwwwww',
+    'w99999999wwwwwww99999999w',
+    'wIoIvvvvowppoppwIIoIIoIIw',
+    'wcccooooowooooowoooooooow',
+    'woooooooowooooowIoIIoIIow',
+    'wEEooooEEwooooowoooooooow',
+    'ooooooooooooooooooooooooo',
+    'ooooooooooooooooooooooooo',
+    'oHHoHHoHHo' + 'pooop' + 'oKKZoooooo',
+    'oooooooooo' + 'ooooo' + 'oooooooooo',
+    'oHHoHHocco' + 'ooooo' + 'occcohthoo',
+    'oooooooooo' + 'ooooo' + 'oooooooooo',
+    'oooooooooo' + 'ooooo' + 'ohthoohtho',
+    'o55oo55ooo' + 'op7po' + 'oooooooooo',
+    'oooooooooo' + 'op7po' + 'oooooooooo',
+    'pooooooooo' + 'op7po' + 'ooooooooop',
+  ];
+  function genMall(id, def, upper) {
+    const town = TOWNS[def.parent], reg = town.reg || REGION_OF[def.parent], R = rng(hashStr(id)), base = def.name || ('Galeries de ' + town.name);
+    const P = i => NPC_PALS[(hashStr(id) + i * 3) % NPC_PALS.length], lines = typeof CITY_LINES !== 'undefined' ? CITY_LINES : ["Il y a toujours du monde ici le samedi."];
+    const rows = upper ? MALL_ETG : MALL_RDC, t = rows.map(r => r.split('')), W = 25, H = 16, npcs = [];
+    const say = (x, y, dir, sp, text, wander, i, extra) => npcs.push(Object.assign({ kind: 'npc', x, y, dir, pal: P(i), speaker: sp, text, wander: wander || 0 }, extra || {}));
+    let warps, entry;
+    if (!upper) {
+      say(2, 2, 'down', 'Boutique de mode', "La nouvelle collection vient d'arriver : des capes en tissu de Soiéclos, légères et chaudes. Et elles résistent au feu !", 0, 1);
+      npcs.push({ kind: 'npc', x: 7, y: 2, dir: 'down', pal: PALS.clerk, script: 'shop', speaker: 'Vendeur' });
+      say(16, 2, 'down', 'Électronique', "Les nouveaux écrans affichent la météo de toutes les régions en direct. On en a même installé au Centre de Soin.", 0, 2);
+      npcs.push({ kind: 'npc', x: 21, y: 2, dir: 'down', pal: PALS.clerk, script: 'shop', speaker: 'Pharmacienne' });
+      say(2, 8, 'down', 'Crêperie', "Crêpe aux baies Ceriz ou au miel de Butinelle ? Les Éclos adorent celle au miel !", 0, 3);
+      say(19, 10, 'down', 'Accueil', `Bienvenue aux ${base} ! Au rez-de-chaussée : mode, boutique, électronique, pharmacie et crêperie. À l'étage par l'escalator : cinéma, salle d'arcade, jouets et café.`, 0, 4);
+      say(4, 6, 'up', null, pick(R, lines), 2, 5);
+      say(12, 11, 'up', null, "Maman dit que si on jette une pièce dans la fontaine, notre Éclos évoluera plus vite. Je crois pas que ça marche, mais j'essaie quand même.", 1, 6);
+      say(20, 12, 'left', null, pick(rng(hashStr(id) + 2), lines), 2, 7);
+      say(8, 12, 'right', null, "Je viens manger ici tous les midis. Le bruit de la fontaine me repose du bureau.", 1, 8);
+      warps = [{ x: 12, y: 15, to: def.parent, tx: def.door[0], ty: def.door[1] + 1, dir: 'down', exit: true }, { x: 12, y: 2, to: def.parent + '~mall2', tx: 12, ty: 12, dir: 'up' }];
+      entry = [12, 14];
+    } else {
+      say(2, 2, 'down', 'Cinéma', "Ce soir : « La Nuit de la Germination », en version restaurée. Les places du fond sont réservées aux Éclos géants.", 0, 1);
+      say(19, 3, 'down', "Salle d'arcade", "Le record du jeu de combat est détenu par une certaine Nova. Personne n'arrive à le battre.", 0, 2);
+      say(17, 5, 'up', null, "Encore une partie ! Juste une !", 1, 3);
+      say(8, 9, 'down', 'Magasin de jouets', "Les peluches d'Éclos se vendent mieux que tout. Celle de Feuillon est en rupture depuis des semaines.", 0, 4);
+      say(17, 9, 'down', 'Café', "Un chocolat chaud ? Les Éclos ont droit à leur tasse aussi, c'est la maison qui offre.", 0, 5);
+      say(5, 7, 'right', null, pick(R, lines), 2, 6);
+      say(21, 11, 'left', null, "D'ici, on voit tout l'atrium. J'aime regarder les gens passer.", 1, 7);
+      say(11, 10, 'down', null, pick(rng(hashStr(id) + 5), lines), 2, 8);
+      warps = [{ x: 12, y: 15, to: def.parent + '~mall', tx: 12, ty: 5, dir: 'down' }];
+      entry = [12, 12];
+    }
+    const map = { id, name: base + (upper ? ' · Étage' : ' · Rez-de-chaussée'), kind: 'int', reg, pal: 'int:marbre', w: W, h: H, t, border: 'w', buildings: [], warps, npcs, signs: {}, gates: {}, guards: [], enc: {}, music: reg === 'brumaire' ? 'town2' : 'town1', outdoor: false, env: 'indoor', parent: def.parent, sub: upper ? 'mall2' : 'mall' };
+    map.entry = entry;
+    return map;
+  }
+  const _genIntMall = genInterior;
+  genInterior = function (id, def) {
+    if (def && (def.kind === 'mall' || def.kind === 'mall2')) return genMall(id, def, def.kind === 'mall2');
+    const m = _genIntMall(id, def);
+    if (m && (m.pal === 'int' || !m.pal)) { const f = floorFor(id, m.sub); if (f) m.pal = 'int:' + f; }
+    return m;
+  };
+  // l'étage existe dès qu'on en a besoin (même si une sauvegarde y commence)
+  function ensureMall2(id) {
+    if (!/~mall2$/.test(id) || INT[id]) return;
+    const low = id.replace(/~mall2$/, '~mall'); if (!INT[low]) getMap(id.split('~')[0]);
+    const d = INT[low]; if (d) INT[id] = Object.assign({}, d, { kind: 'mall2' });
+  }
+
   const _getMapInt = getMap;
   getMap = function (id) {
+    ensureMall2(String(id));
     const m = _getMapInt(id);
     if (m && m.kind === 'int' && !m._intFixed) fixInterior(m);
     return m;
@@ -92,6 +188,11 @@
     I: ["Une machine bourdonne. Ses voyants clignotent au rythme du travail.", "Un appareil de mesure. Les chiffres changent trop vite pour être lus."],
     y: ["Un distributeur de boissons fraîches. Jus de baie, eau pétillante, lait de Meuhrine."],
     W: ["Par la fenêtre, on aperçoit la rue et les passants."],
+    0: ["Des vêtements de toutes les couleurs. Une étiquette indique : « Taille Éclos géant ».", "Une veste imperméable, parfaite pour les marais de Brumaire."],
+    5: ["Un banc. Quelqu'un y a oublié un ticket de cinéma."],
+    6: ["L'eau de la fontaine scintille. Des pièces brillent au fond du bassin."],
+    8: ["Une vitrine bien éclairée. Les articles tournent lentement sur un présentoir.", "Une vitrine : les derniers modèles de Sphères, en édition limitée."],
+    9: ["Une enseigne lumineuse. Les lettres clignotent doucement."],
   };
   const _interactInt = interact;
   interact = async function () {

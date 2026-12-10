@@ -44,6 +44,18 @@ const MPAL = {
 };
 function getPal(key) {
   if (MPAL[key]) return MPAL[key];
+  if (key.startsWith('int:')) {   // intérieurs : un sol (et des murs) propre à chaque type de bâtiment
+    const st = key.slice(4), P = Object.assign({}, MPAL.int, { fs: st });
+    const F = {
+      clair: { g: '#ecd2a6', g2: '#dcbf8e', g3: '#f6e2bc' }, sombre: { g: '#a87a52', g2: '#8e6440', g3: '#bb8c62' },
+      tomette: { g: '#c8704a', g2: '#a85a3a', g3: '#d8845e' }, carrelage: { g: '#eef0f2', g2: '#c8ccd2', g3: '#ffffff' },
+      marbre: { g: '#ede6da', g2: '#d6cbb8', g3: '#faf6ee', tr: '#f6f3ee', tr2: '#e0dbd2', trk: '#8a8e96' },
+      beton: { g: '#a4a6aa', g2: '#8e9094', g3: '#b6b8bc', tr: '#c4c6c8', tr2: '#a8aaae', trk: '#5a5e66' },
+      moquette: { g: '#5a6e8a', g2: '#4e6078', g3: '#687c98', tr: '#e8ecf0', tr2: '#cdd4dc', trk: '#4a5a70' },
+    }[st];
+    if (F) Object.assign(P, F);
+    MPAL[key] = P; return P;
+  }
   if (key.startsWith('gym:')) {
     const t = key.slice(4), c = TC[t] || '#999999';
     const P = Object.assign({}, MPAL.int);
@@ -55,7 +67,7 @@ function getPal(key) {
 
 // ---------- Tuiles ----------
 const TILE_CACHE = {};
-const SOLID = new Set('T~bSFrRxwcCBtpGVLWYKZEvhQHXUIy'.split(''));
+const SOLID = new Set('T~bSFrRxwcCBtpGVLWYKZEvhQHXUIy05689'.split(''));
 function tileCanvas(ch, palKey, v, f) {
   const key = palKey + '|' + ch + '|' + v + '|' + f;
   if (TILE_CACHE[key]) return TILE_CACHE[key];
@@ -71,10 +83,23 @@ function circ(x, cx, cy, r, fn) {
     if (d <= r) fn(xx, yy, d);
   }
 }
+// sols d'intérieur (le parquet d'origine reste le sol par défaut)
+const FLOORS = {
+  carrelage(x, P) { R1(x, 0, 0, 16, 16, P.g); R1(x, 0, 7, 16, 1, P.g2); R1(x, 0, 15, 16, 1, P.g2); R1(x, 7, 0, 1, 16, P.g2); R1(x, 15, 0, 1, 16, P.g2); R1(x, 1, 1, 3, 1, P.g3); R1(x, 9, 9, 3, 1, P.g3); },
+  marbre(x, P, v, R) { R1(x, 0, 0, 16, 16, P.g); R1(x, 0, 15, 16, 1, P.g2); R1(x, 15, 0, 1, 16, P.g2);
+    let yy = ri(R, 0, 15); for (let xx = 0; xx < 15; xx++) { if (R() < 0.35) yy += R() < 0.5 ? -1 : 1; if (yy >= 0 && yy < 15) P1(x, xx, yy, P.g2); }
+    for (let i = 0; i < 4; i++) P1(x, 2 + i, 5 - i, P.g3); if (v % 4 === 0) { R1(x, 6, 6, 4, 4, '#d8c8a8'); R1(x, 7, 7, 2, 2, '#c0a878'); } },
+  beton(x, P, v, R) { R1(x, 0, 0, 16, 16, P.g); for (let i = 0; i < 12; i++) P1(x, ri(R, 0, 15), ri(R, 0, 15), R() < 0.5 ? P.g2 : P.g3); R1(x, 0, 15, 16, 1, P.g2); },
+  moquette(x, P, v, R) { R1(x, 0, 0, 16, 16, P.g); for (let yy = 0; yy < 16; yy += 2) for (let xx = (yy >> 1) % 2; xx < 16; xx += 2) P1(x, xx, yy, P.g2); for (let i = 0; i < 6; i++) P1(x, ri(R, 0, 15), ri(R, 0, 15), P.g3); },
+  tomette(x, P) { R1(x, 0, 0, 16, 16, P.g); R1(x, 0, 7, 16, 1, P.g2); R1(x, 0, 15, 16, 1, P.g2); R1(x, 7, 0, 1, 8, P.g2); R1(x, 15, 0, 1, 8, P.g2); R1(x, 3, 8, 1, 8, P.g2); R1(x, 11, 8, 1, 8, P.g2); R1(x, 1, 1, 4, 1, P.g3); R1(x, 5, 9, 4, 1, P.g3); },
+  clair(x, P, v) { R1(x, 0, 0, 16, 16, P.g); for (let y = 3; y < 16; y += 4) R1(x, 0, y, 16, 1, P.g2); const o = (v % 2) * 8; R1(x, o + 3, 0, 1, 3, P.g2); R1(x, (o + 11) % 16, 4, 1, 3, P.g2); R1(x, (o + 6) % 16, 8, 1, 3, P.g2); R1(x, (o + 13) % 16, 12, 1, 3, P.g2); },
+  sombre(x, P, v) { FLOORS.clair(x, P, v); },
+};
 function paintTile(x, ch, P, v, f, palKey) {
   const R = rng(v * 7919 + ch.charCodeAt(0) * 131 + 17);
   const ground = () => { R1(x, 0, 0, 16, 16, P.g); for (let i = 0; i < 7; i++) P1(x, ri(R, 0, 15), ri(R, 0, 15), R() < 0.5 ? P.g2 : P.g3); };
   const floor = () => {
+    if (P.fs && FLOORS[P.fs]) return FLOORS[P.fs](x, P, v, R);
     R1(x, 0, 0, 16, 16, P.g);
     for (let y = 3; y < 16; y += 4) R1(x, 0, y, 16, 1, P.g2);
     const off = (v % 2) * 8; R1(x, off + 3, 0, 1, 3, P.g2); R1(x, (off + 11) % 16, 4, 1, 3, P.g2); R1(x, (off + 6) % 16, 8, 1, 3, P.g2); R1(x, (off + 13) % 16, 12, 1, 3, P.g2);
@@ -334,6 +359,40 @@ function paintTile(x, ch, P, v, f, palKey) {
       R1(x, 1, 0, 14, 16, '#c84a3a'); R1(x, 1, 0, 14, 1, '#e86a5a'); R1(x, 2, 2, 8, 11, '#2a3a4a');
       for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 3; i++) R1(x, 3 + i * 2 + (i > 0 ? i : 0), 3 + r2 * 4, 2, 2, ['#e9c43a', '#58b35a', '#4a8fe0'][(i + r2) % 3]);
       R1(x, 11, 3, 3, 4, '#e8e0d0'); R1(x, 11, 9, 3, 2, '#1e2028');
+      break;
+    }
+    // ---- Centre commercial ----
+    case '0': { // portant de vêtements
+      floor(); R1(x, 1, 2, 14, 1, '#5a5e66'); R1(x, 1, 2, 1, 13, '#5a5e66'); R1(x, 14, 2, 1, 13, '#5a5e66'); R1(x, 0, 14, 16, 1, '#3a3e46');
+      const cc = ['#c84a5a', '#3a6ac8', '#e9c43a', '#2a2a30', '#58b35a', '#f2f2f2', '#a35cc6'];
+      for (let i = 0; i < 6; i++) { const c = cc[(i + v) % cc.length]; R1(x, 2 + i * 2, 3, 2, 8, c); P1(x, 2 + i * 2, 3, lhex(c, 0.3)); }
+      break;
+    }
+    case '5': { // banc
+      floor(); R1(x, 0, 5, 16, 6, '#a8784a'); for (let yy = 5; yy < 11; yy += 2) R1(x, 0, yy, 16, 1, '#c8986a'); R1(x, 1, 11, 2, 4, '#3a3e46'); R1(x, 13, 11, 2, 4, '#3a3e46');
+      break;
+    }
+    case '6': { // fontaine
+      R1(x, 0, 0, 16, 16, '#b8b4ac'); R1(x, 1, 1, 14, 14, '#4f9de0'); R1(x, 2, 2, 12, 12, '#6fb8f0');
+      for (let i = 0; i < 5; i++) R1(x, ri(R, 3, 11), ri(R, 3, 12), 3, 1, '#c8ecff');
+      R1(x, 0, 0, 16, 1, '#d8d4cc'); R1(x, 0, 15, 16, 1, '#8a867e');
+      break;
+    }
+    case '7': { // escalator
+      R1(x, 0, 0, 16, 16, '#4a4e56'); for (let yy = 1; yy < 16; yy += 3) { R1(x, 2, yy, 12, 2, '#8a8e96'); R1(x, 2, yy, 12, 1, '#b0b4bc'); }
+      R1(x, 0, 0, 2, 16, '#2a2a30'); R1(x, 14, 0, 2, 16, '#2a2a30'); R1(x, 0, 0, 1, 16, '#5a5e66'); R1(x, 15, 0, 1, 16, '#5a5e66');
+      break;
+    }
+    case '8': { // vitrine d'exposition
+      floor(); R1(x, 1, 9, 14, 6, '#e6e8ec'); R1(x, 1, 14, 14, 1, '#9aa0aa'); R1(x, 1, 2, 14, 8, '#bfe6fb'); R1(x, 1, 2, 14, 1, '#ffffff'); R1(x, 1, 2, 1, 8, '#ffffff');
+      const c = ['#e9c43a', '#c84a5a', '#3a6ac8', '#58b35a'][v % 4]; R1(x, 5, 5, 6, 4, c); R1(x, 6, 4, 4, 1, lhex(c, 0.3));
+      break;
+    }
+    case '9': { // mur avec enseigne lumineuse
+      R1(x, 0, 0, 16, 16, P.tr); R1(x, 0, 12, 16, 4, P.trk);
+      const c = ['#e05a4a', '#3a8ae0', '#e9a83a', '#5ab86a', '#a35cc6'][v % 5];
+      R1(x, 0, 3, 16, 7, c); R1(x, 0, 3, 16, 1, lhex(c, 0.4)); R1(x, 0, 9, 16, 1, dhex(c, 0.3));
+      for (let i = 0; i < 4; i++) R1(x, 2 + i * 4, 5, 2, 3, '#ffffff');
       break;
     }
     case 'V': { // falaise / roche de montagne

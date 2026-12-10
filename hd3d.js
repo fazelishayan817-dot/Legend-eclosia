@@ -90,7 +90,7 @@
 
   /* ---------- Construction d'une carte en 3D ---------- */
   const CH = 16;
-  const BLOCK_H = { w: 1.35, W: 1.35, K: 0.82, Z: 1.5, X: 0.8, U: 0.42, I: 1.3, y: 1.4, R: 0.95, r: 0.42, F: 0.5, b: 0.62, S: 0.55, c: 0.72, C: 0.75, B: 1.2, t: 0.56, p: 0.6, G: 0.9, V: 0.9 };
+  const BLOCK_H = { w: 1.35, W: 1.35, 9: 1.35, K: 0.82, Z: 1.5, X: 0.8, U: 0.42, I: 1.3, y: 1.4, R: 0.95, r: 0.42, F: 0.5, b: 0.62, S: 0.55, c: 0.72, C: 0.75, B: 1.2, t: 0.56, p: 0.6, G: 0.9, V: 0.9 };
   const SKIP_BLOCK = new Set(['T', 'x', 'D', '~', 'L']);
   function instanced(geo, mat, items, cast = true, recv = true) {
     const m = new T.InstancedMesh(geo, mat, Math.max(1, items.length)); m.count = items.length; const O = new T.Object3D();
@@ -175,6 +175,7 @@
       books: std({ map: ctex(bk), roughness: 0.85 }), pot: std({ color: '#b0603a', roughness: 0.8 }), plant: std({ color: '#3a9a48', roughness: 0.8, flatShading: true }),
       stone: std({ color: '#7a7a86', roughness: 0.9 }), stoneLight: std({ color: '#a8a8b4', roughness: 0.6, metalness: 0.1 }),
       linen: std({ color: '#f4f0e8', roughness: 0.95 }), blanket: ['#4a7ac8', '#c85a6a', '#5aa86a', '#d89a3a'].map(c => std({ color: c, roughness: 0.95 })),
+      clothes: ['#c84a5a', '#3a6ac8', '#e9c43a', '#2a2a30', '#58b35a', '#f2f2f2'].map(c => std({ color: c, roughness: 0.9 })),
       fabric: ['#7a4a8a', '#3a6a8a', '#8a4a3a', '#4a7a5a'].map(c => std({ color: c, roughness: 0.95 })), plastic: std({ color: '#eeeaf2', roughness: 0.4 }), pink: std({ color: '#f06a8a', roughness: 0.45 }),
       metalLight: std({ color: '#c4c8d0', metalness: 0.3, roughness: 0.5 }), goods: std({ map: ctex(tileHD('H', 'int', 1, 0)), roughness: 0.8 }), tv: std({ map: tvTex, emissiveMap: tvTex, emissive: '#ffffff', emissiveIntensity: 0.8, toneMapped: false }),
     });
@@ -190,7 +191,7 @@
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const ch = m.t[y][x];
       if (ch === 'T') trees.push([x, y]); else if (ch === '"') tall.push([x, y]); else if (ch === '~') water.push([x, y]); else if (ch === 'L') lamps.push([x, y]);
-      else if (SOLID.has(ch) && !SKIP_BLOCK.has(ch)) (by[ch] ||= []).push([x, y]);
+      else if ((SOLID.has(ch) && !SKIP_BLOCK.has(ch)) || ch === '7') (by[ch] ||= []).push([x, y]);
     }
     const box = W.res.box ||= new T.BoxGeometry(1, 1, 1), rr = rng(hashStr(m.id + ':props' + cx + ',' + cy));
     for (const ch in by) {
@@ -261,6 +262,28 @@
         const plain = W.res.kitSide ||= std({ color: '#e0d9cc', roughness: 0.7 });
         cells.forEach(([x, y]) => { const top = std({ map: ctex(tileHD('K', cpal, (x + y) % 2, 0)), roughness: 0.5 });
           g.add(instanced(box, [plain, plain, top, plain, fc, plain], [[x, 0.41, y, 0, 1, 1, 0.82, 1]])); }); continue; }
+      if (ch === '7') { const M = propMats(W), gl = W.res.glassM ||= std({ color: '#9fd4f0', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false });   // escalator : rampes vitrées, main courante noire
+        g.add(instanced(box, gl, cells.flatMap(([x, y]) => [[x - 0.48, 0.45, y, 0, 1, 0.04, 0.8, 1], [x + 0.48, 0.45, y, 0, 1, 0.04, 0.8, 1]]), false));
+        g.add(instanced(box, W.res.railM ||= std({ color: '#1e2028', roughness: 0.4 }), cells.flatMap(([x, y]) => [[x - 0.48, 0.88, y, 0, 1, 0.08, 0.06, 1], [x + 0.48, 0.88, y, 0, 1, 0.08, 0.06, 1]]))); continue; }
+      if (ch === '5') { const M = propMats(W);   // banc : assise en lattes, pieds métal
+        g.add(instanced(box, M.lightWood, cells.map(([x, y]) => [x, 0.4, y, 0, 1, 1, 0.08, 0.42])));
+        g.add(instanced(box, M.metal, cells.flatMap(([x, y]) => [[x - 0.42, 0.2, y, 0, 1, 0.06, 0.4, 0.36], [x + 0.42, 0.2, y, 0, 1, 0.06, 0.4, 0.36]]))); continue; }
+      if (ch === '0') { const M = propMats(W), cc = M.clothes, hang = [];   // portant de vêtements
+        g.add(instanced(box, M.metal, cells.flatMap(([x, y]) => [[x - 0.44, 0.62, y, 0, 1, 0.04, 1.24, 0.04], [x + 0.44, 0.62, y, 0, 1, 0.04, 1.24, 0.04], [x, 1.22, y, 0, 1, 0.92, 0.04, 0.04], [x, 0.03, y, 0, 1, 0.96, 0.06, 0.4]])));
+        cells.forEach(([x, y]) => { for (let i = 0; i < 6; i++) hang.push([i, [x - 0.33 + i * 0.13, 0.86, y, 0, 1, 0.1, 0.62, 0.42]]); });
+        cc.forEach((mt, k) => { const it = hang.filter(h => h[0] % cc.length === k).map(h => h[1]); if (it.length) g.add(instanced(box, mt, it)); }); continue; }
+      if (ch === '6') { const M = propMats(W), wm = W.res.fountW ||= std({ color: '#5fb4f0', emissive: '#2a70b0', emissiveIntensity: 0.35, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.85 });
+        const is6 = (x, y) => m.t[y] && m.t[y][x] === '6', rim = [];
+        cells.forEach(([x, y]) => { if (!is6(x - 1, y)) rim.push([x - 0.45, 0.22, y, 0, 1, 0.1, 0.44, 1]); if (!is6(x + 1, y)) rim.push([x + 0.45, 0.22, y, 0, 1, 0.1, 0.44, 1]); if (!is6(x, y - 1)) rim.push([x, 0.22, y - 0.45, 0, 1, 1, 0.44, 0.1]); if (!is6(x, y + 1)) rim.push([x, 0.22, y + 0.45, 0, 1, 1, 0.44, 0.1]); });
+        g.add(instanced(box, M.stoneLight, rim)); g.add(instanced(box, wm, cells.map(([x, y]) => [x, 0.3, y, 0, 1, 1, 0.02, 1]), false));
+        const jets = cells.filter(([x, y]) => is6(x - 1, y) && is6(x + 1, y));
+        if (jets.length) { g.add(instanced(W.res.jetG ||= new T.CylinderGeometry(0.12, 0.2, 0.9, 10), M.stoneLight, jets.map(([x, y]) => [x, 0.65, y])));
+          g.add(instanced(W.res.sprayG ||= new T.SphereGeometry(0.28, 12, 8), wm, jets.map(([x, y]) => [x, 1.2, y, 0, 1, 1, 0.7, 1]), false)); }
+        continue; }
+      if (ch === '8') { const M = propMats(W), gl = W.res.glassM ||= std({ color: '#9fd4f0', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false });   // vitrine
+        g.add(instanced(box, M.metalLight, cells.map(([x, y]) => [x, 0.3, y, 0, 1, 0.92, 0.6, 0.62])));
+        g.add(instanced(box, gl, cells.map(([x, y]) => [x, 0.85, y, 0, 1, 0.9, 0.5, 0.6]), false));
+        cells.forEach(([x, y]) => g.add(instanced(box, M.clothes[(x * 3 + y) % M.clothes.length], [[x, 0.74, y, 0.5, 1, 0.3, 0.28, 0.3]]))); continue; }
       if (ch === 'H') { const M = propMats(W);   // rayon : marchandises des deux côtés
         g.add(instanced(box, [M.metalLight, M.metalLight, M.metalLight, M.metalLight, M.goods, M.goods], cells.map(([x, y]) => [x, 0.62, y, 0, 1, 0.96, 1.24, 0.62]))); continue; }
       const h = BLOCK_H[ch] || 0.6; g.add(instanced(box, blockMats(ch, cpal), cells.map(([x, y]) => [x, h / 2, y, 0, 1, 1, h, 1])));
