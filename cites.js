@@ -169,7 +169,7 @@ genInterior = function (id, def) {
   let t, W, H, mat, name = def.name || town.name, music = reg === 'brumaire' ? 'town2' : 'town1';
   const npcs = [], P = i => NPC_PALS[(hashStr(id) + i * 3) % NPC_PALS.length];
   if (def.kind === 'res') {
-    const tp = INT_TPL.house; W = tp.w; H = tp.h; t = grid(tp.rows); mat = tp.mat; name = `Maison · ${town.name}`;
+    const tp = INT_TPL.house; W = tp.w; H = tp.h; t = houseRows(id); mat = tp.mat; name = `Maison · ${town.name}`;
     const L = [
       "On a emménagé il y a peu. La ville grandit si vite qu'on se perd encore dans les nouvelles rues !",
       "Mon grand-père a connu le village quand il n'y avait que la place. Il dit que ça lui donne le tournis.",
@@ -182,22 +182,27 @@ genInterior = function (id, def) {
     if (R() < 0.6) npcs.push({ kind: 'npc', x: 2, y: 5, dir: 'right', pal: P(4), text: pick(R, L.concat(CITY_LINES)), wander: 1 });
   } else if (def.kind === 'mall') {
     W = 15; H = 10; mat = [7, 9]; name = def.name;
-    t = grid(['wwwwwwwwwwwwwww', 'wwwwwwwwwwwwwww', 'cccoBBBoBBBoccc', 'ooooooooooooooo', 'ooBBoopppooBBoo', 'ooooooooooooooo', 'ottoooooooootto', 'ooooooooooooooo', 'poooooooooooooop', 'oooooookooooooo'].map(r => r.slice(0, 15)));
-    npcs.push({ kind: 'npc', x: 1, y: 1, dir: 'down', pal: PALS.clerk, script: 'shop', speaker: 'Vendeur' });
-    npcs.push({ kind: 'npc', x: 13, y: 1, dir: 'down', pal: PALS.clerk, script: 'shop', speaker: 'Vendeuse' });
-    npcs.push({ kind: 'npc', x: 4, y: 7, dir: 'up', pal: P(2), text: "Trois étages de boutiques ! Enfin, un seul pour l'instant, mais l'idée est là.", wander: 2 });
-    npcs.push({ kind: 'npc', x: 11, y: 5, dir: 'left', pal: P(5), text: "Le café du fond fait le meilleur chocolat chaud du continent. Les Éclos ont droit à une tasse aussi.", wander: 2 });
-    npcs.push({ kind: 'npc', x: 7, y: 3, dir: 'down', pal: P(7), text: pick(R, CITY_LINES), wander: 2 });
+    // deux boutiques avec comptoir au fond, rayons au centre, café avec tables à droite, distributeurs près de l'entrée
+    t = grid(['wwwwwwwwwwwwwww', 'wWwwWwwWwwWwwWw', 'XoXoHHHoHHHoXoX', 'cccoooooooooccc', 'ooooooooooooooo', 'ooHHoHHoooooooo', 'ooooooooohthhto', 'ooHHoHHoooooooo', 'pyoooooooooooyp', 'oooooookooooooo']);
+    npcs.push({ kind: 'npc', x: 1, y: 2, dir: 'down', pal: PALS.clerk, script: 'shop', speaker: 'Vendeur' });
+    npcs.push({ kind: 'npc', x: 13, y: 2, dir: 'down', pal: PALS.clerk, script: 'shop', speaker: 'Vendeuse' });
+    npcs.push({ kind: 'npc', x: 4, y: 6, dir: 'up', pal: P(2), text: "Trois étages de boutiques ! Enfin, un seul pour l'instant, mais l'idée est là.", wander: 1 });
+    npcs.push({ kind: 'npc', x: 11, y: 5, dir: 'down', pal: P(5), text: "Le café du fond fait le meilleur chocolat chaud du continent. Les Éclos ont droit à une tasse aussi.", wander: 2 });
+    npcs.push({ kind: 'npc', x: 7, y: 4, dir: 'down', pal: P(7), text: pick(R, CITY_LINES), wander: 2 });
   } else if (def.kind === 'factory') {
     W = 13; H = 9; mat = [6, 8]; name = def.name;
-    t = grid(['wwwwwwwwwwwww', 'wwwwwwwwwwwww', 'CBBBooooBBBCo', 'ooooooooooooo', 'occcccocccccc'.slice(0, 13), 'ooooooooooooo', 'oBBooootoooBo', 'ooooooooooooo', 'ooooookoooooo']);
+    // usine : machines et tapis roulants ; entrepôt : rayonnages et caisses
+    t = grid(def.depot
+      ? ['wwwwwwwwwwwww', 'wWwwwWwwwWwww', 'HHoXXoooXXoHH', 'ooooooooooooo', 'oXXXoXXXoXXXo', 'ooooooooooooo', 'oHHoCoooooHHo', 'ooooooooooooo', 'pooooo'+'k'+'oooooo']
+      : ['wwwwwwwwwwwww', 'wWwwwWwwwWwww', 'IIoXXoooXXoII', 'ooooooooooooo', 'oUUUUUoUUUUUo', 'ooooooooooooo', 'oXXooCoooIIoo', 'ooooooooooooo', 'pooooo'+'k'+'oooooy']);
     const [fn, fl] = FACTORY[bio] || FACTORY.prairie;
     npcs.push({ kind: 'npc', x: 6, y: 3, dir: 'down', pal: P(1), speaker: def.depot ? 'Magasinier' : 'Contremaître', text: def.depot ? "Ici, on stocke ce qui part vers les autres villes. Plus la région grandit, plus les étagères se remplissent." : fl });
-    npcs.push({ kind: 'npc', x: 2, y: 5, dir: 'right', pal: P(3), text: "On travaille en équipe avec nos Éclos. Ils portent, on règle les machines, et tout le monde a sa pause.", wander: 1 });
+    npcs.push({ kind: 'npc', x: 2, y: 5, dir: 'up', pal: P(3), text: "On travaille en équipe avec nos Éclos. Ils portent, on règle les machines, et tout le monde a sa pause.", wander: 1 });
     npcs.push({ kind: 'npc', x: 10, y: 7, dir: 'left', pal: P(6), text: `${fn} : zéro rejet dans la nature, c'est la règle. Les champions d'arène viennent vérifier chaque saison.`, wander: 1 });
   } else {
     W = 11; H = 9; mat = [5, 8]; name = def.name;
-    t = grid(['wwwwwwwwwww', 'wwwwwwwwwww', 'CotoCotoCop', 'ooooooooooo', 'tCoootCoooo', 'ooooooooooo', 'poooootCooo', 'ooooooooooo', 'oooookooooo']);
+    // bureaux : postes de travail contre les fenêtres, accueil au centre, coin d'attente
+    t = grid(['wwwwwwwwwww', 'wWwWwwwWwWw', 'pCoCoooCoCp', 'ooooooooooo', 'oooocccoooo', 'ooooooooooo', 'oCtoEEootCo', 'ooooooooooo', 'pooookoooop']);
     const L = [
       "Les échanges entre les deux continents ont triplé. Le ferry ne suffit plus, on parle d'un pont.",
       "Mon métier ? Je calcule combien de Sphères chaque ville va acheter l'an prochain. Passionnant, non ?",

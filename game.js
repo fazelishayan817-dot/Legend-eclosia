@@ -576,7 +576,7 @@ async function championEnding() {
   healAll();
   const town = getMap('t9');
   const c = town.buildings.find(b => b.kind === 'center');
-  G.lastCenter = { map: 't9~center', x: 5, y: 3 };
+  G.lastCenter = { map: 't9~center', x: 5, y: 4 };
   await warp('t9', c.door[0], c.door[1] + 1, 'down');
   saveGame(true);
 }
@@ -617,7 +617,7 @@ const SCRIPTS = {
     if (r !== 0) return say("À bientôt !");
     await say("Je m'occupe d'elles. Un instant...", { speaker: 'Infirmière', auto: 700 });
     healAll(); sfx('heal'); await wait(900);
-    G.lastCenter = { map: RT.map.id, x: 5, y: 3 };
+    G.lastCenter = { map: RT.map.id, x: 5, y: 4 };
     const ok = saveGame(true);
     await say(`Tes créatures sont en pleine forme ! ${ok ? '(Partie sauvegardée.)' : ''} À bientôt !`, { speaker: 'Infirmière' });
   },

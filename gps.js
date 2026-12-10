@@ -97,7 +97,7 @@ function gpsRoute() {
 
 /* ---------- Mini-carte ---------- */
 function tileColor(ch, P, int) {
-  if (int) return ch === 'w' ? '#7a5a3e' : ch === 'B' || ch === 'c' || ch === 'C' || ch === 't' ? '#a07850' : '#d8b484';
+  if (int) return ch === 'w' || ch === 'W' ? '#7a5a3e' : SOLID.has(ch) ? '#a07850' : '#d8b484';
   switch (ch) {
     case 'T': return P.tr2 || P.tr; case 'R': case 'V': return P.rk || '#777';
     case '~': return P.w; case '=': return '#a07040'; case 's': return P.s || P.p;

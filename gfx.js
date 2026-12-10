@@ -55,7 +55,7 @@ function getPal(key) {
 
 // ---------- Tuiles ----------
 const TILE_CACHE = {};
-const SOLID = new Set('T~bSFrRxwcCBtpGVL'.split(''));
+const SOLID = new Set('T~bSFrRxwcCBtpGVLWYKZEvhQHXUIy'.split(''));
 function tileCanvas(ch, palKey, v, f) {
   const key = palKey + '|' + ch + '|' + v + '|' + f;
   if (TILE_CACHE[key]) return TILE_CACHE[key];
@@ -253,6 +253,87 @@ function paintTile(x, ch, P, v, f, palKey) {
       R1(x, 0, 0, 16, 16, base);
       R1(x, 3, 11, 10, 5, '#7a7a86'); R1(x, 3, 11, 10, 1, '#9a9aa6');
       R1(x, 5, 2, 6, 9, '#a0a0ac'); R1(x, 6, 1, 4, 2, '#b8b8c4'); R1(x, 5, 2, 1, 9, '#6a6a76'); R1(x, 7, 5, 2, 2, P.gfl || '#e9c43a');
+      break;
+    }
+    // ---- Mobilier d'intérieur ----
+    case 'W': { // mur avec fenêtre
+      R1(x, 0, 0, 16, 16, P.tr); for (let xx = 2; xx < 16; xx += 4) R1(x, xx, 0, 1, 16, P.tr2);
+      R1(x, 0, 12, 16, 4, P.trk); R1(x, 0, 12, 16, 1, dhex(P.trk, 0.3));
+      R1(x, 2, 1, 12, 10, '#f4efe4'); R1(x, 3, 2, 10, 8, '#8fcdf0'); R1(x, 3, 2, 10, 3, '#bfe6fb'); R1(x, 7, 2, 2, 8, '#f4efe4'); R1(x, 3, 5, 10, 1, '#f4efe4');
+      R1(x, 1, 10, 14, 2, '#d8cbb2'); R1(x, 1, 11, 14, 1, '#a8987a');
+      break;
+    }
+    case 'J': { // tapis (on marche dessus)
+      floor(); const c = ['#a8443a', '#3a6aa8', '#5a8a3a', '#8a5aa8'][v % 4];
+      R1(x, 0, 1, 16, 14, c); R1(x, 1, 2, 14, 12, lhex(c, 0.18)); R1(x, 3, 4, 10, 8, c); R1(x, 5, 6, 6, 4, lhex(c, 0.35));
+      break;
+    }
+    case 'Y': { // lit
+      floor(); const c = ['#4a7ac8', '#c85a6a', '#5aa86a', '#d89a3a'][v % 4];
+      R1(x, 1, 0, 14, 16, '#6a4a30'); R1(x, 2, 1, 12, 14, '#f4f0e8');
+      R1(x, 3, 1, 10, 4, '#ffffff'); R1(x, 3, 4, 10, 1, '#d8d4cc');
+      R1(x, 2, 6, 12, 9, c); R1(x, 2, 6, 12, 1, lhex(c, 0.3)); R1(x, 2, 14, 12, 1, dhex(c, 0.3));
+      break;
+    }
+    case 'K': { // plan de travail de cuisine : plaques (pair) ou évier (impair)
+      R1(x, 0, 0, 16, 16, '#d8d2c6'); R1(x, 0, 0, 16, 1, '#f0ece4'); R1(x, 0, 15, 16, 1, '#8a8478');
+      if (v % 2 === 0) { R1(x, 2, 2, 12, 12, '#2a2a30'); for (const [a, b] of [[5, 5], [11, 5], [5, 11], [11, 11]]) { circ(x, a, b, 2.6, (xx, yy, d) => P1(x, xx, yy, d > 1.6 ? '#c84a3a' : '#4a4a52')); } }
+      else { R1(x, 3, 3, 10, 9, '#9aa4ae'); R1(x, 4, 4, 8, 7, '#c8d4de'); R1(x, 7, 1, 2, 3, '#7a848e'); P1(x, 8, 7, '#5a646e'); }
+      break;
+    }
+    case 'Z': { // réfrigérateur
+      R1(x, 1, 0, 14, 16, '#e8ecf0'); R1(x, 1, 0, 14, 1, '#ffffff'); R1(x, 1, 6, 14, 1, '#b8c0c8'); R1(x, 1, 15, 14, 1, '#9aa2aa');
+      R1(x, 12, 2, 1, 3, '#7a828a'); R1(x, 12, 8, 1, 5, '#7a828a'); R1(x, 3, 9, 3, 2, '#e9c43a'); R1(x, 7, 10, 2, 2, '#4a8fe0');
+      break;
+    }
+    case 'E': { // canapé
+      floor(); const c = ['#7a4a8a', '#3a6a8a', '#8a4a3a', '#4a7a5a'][v % 4];
+      R1(x, 0, 3, 16, 11, dhex(c, 0.2)); R1(x, 1, 4, 14, 6, c); R1(x, 0, 3, 2, 11, dhex(c, 0.35)); R1(x, 14, 3, 2, 11, dhex(c, 0.35));
+      R1(x, 2, 10, 12, 4, lhex(c, 0.15)); R1(x, 8, 10, 1, 4, dhex(c, 0.2));
+      break;
+    }
+    case 'v': { // télévision sur meuble
+      floor(); R1(x, 1, 9, 14, 6, '#6a4a30'); R1(x, 1, 9, 14, 1, '#8a6a48');
+      R1(x, 2, 1, 12, 8, '#1e2028'); R1(x, 3, 2, 10, 6, '#5fb0e8'); R1(x, 3, 2, 5, 2, '#a8e0ff'); R1(x, 7, 9, 2, 1, '#1e2028');
+      break;
+    }
+    case 'h': { // chaise
+      floor(); R1(x, 4, 4, 8, 8, '#8a5a3c'); R1(x, 4, 4, 8, 2, '#a8784a'); R1(x, 4, 12, 2, 3, '#5a3a24'); R1(x, 10, 12, 2, 3, '#5a3a24'); R1(x, 4, 1, 8, 3, '#6a4a30');
+      break;
+    }
+    case 'Q': { // machine de soin
+      floor(); R1(x, 0, 1, 16, 14, '#e8e4ec'); R1(x, 0, 1, 16, 2, '#ffffff'); R1(x, 0, 14, 16, 1, '#a8a0b0');
+      R1(x, 2, 3, 12, 3, '#f06a8a'); R1(x, 3, 4, 10, 1, '#ffb0c8');
+      for (let i = 0; i < 6; i++) { const a = 3 + (i % 3) * 4, b = 8 + (i >> 1 & 1 ? 0 : 0) + Math.floor(i / 3) * 3; R1(x, a, b, 3, 2, '#c8506a'); P1(x, a + 1, b, '#ffffff'); }
+      break;
+    }
+    case 'H': { // rayon de magasin (marchandises)
+      R1(x, 0, 0, 16, 16, '#b8bcc4'); R1(x, 1, 1, 14, 14, '#e6e8ec');
+      const gc = ['#e05050', '#4a8fe0', '#58b35a', '#e9c43a', '#f08a3a', '#a35cc6', '#ffffff'];
+      for (let row = 0; row < 3; row++) { for (let i = 0; i < 4; i++) { const col = gc[(i * 3 + row * 2 + v) % gc.length]; R1(x, 2 + i * 3, 2 + row * 5, 2, 3, col); P1(x, 2 + i * 3, 2 + row * 5, lhex(col, 0.4)); } R1(x, 1, 5 + row * 5, 14, 1, '#9aa0aa'); }
+      break;
+    }
+    case 'X': { // caisse en bois
+      R1(x, 0, 0, 16, 16, '#a87a48'); R1(x, 1, 1, 14, 14, '#c8965a'); R1(x, 0, 0, 16, 1, '#e0b47a'); R1(x, 0, 15, 16, 1, '#6a4a28');
+      for (let i = 0; i < 14; i++) { P1(x, 1 + i, 1 + i, '#8a5e32'); P1(x, 14 - i, 1 + i, '#8a5e32'); }
+      R1(x, 0, 5, 16, 1, '#8a5e32'); R1(x, 0, 10, 16, 1, '#8a5e32');
+      break;
+    }
+    case 'U': { // tapis roulant
+      R1(x, 0, 0, 16, 16, '#5a5e66'); R1(x, 0, 2, 16, 12, '#2e3036'); for (let xx = (v * 2) % 4; xx < 16; xx += 4) R1(x, xx, 2, 1, 12, '#44474e');
+      R1(x, 0, 1, 16, 1, '#e9c43a'); R1(x, 0, 14, 16, 1, '#e9c43a'); if (v % 2) { R1(x, 5, 5, 6, 5, '#c8965a'); R1(x, 5, 5, 6, 1, '#e0b47a'); }
+      break;
+    }
+    case 'I': { // machine industrielle / appareil de labo
+      R1(x, 0, 0, 16, 16, '#6a7480'); R1(x, 1, 1, 14, 14, '#8a96a4'); R1(x, 0, 0, 16, 1, '#b0bcc8');
+      R1(x, 3, 3, 6, 4, '#1e2028'); R1(x, 4, 4, 4, 2, '#58e08a'); R1(x, 11, 3, 2, 2, '#e05050'); R1(x, 11, 6, 2, 2, '#e9c43a');
+      R1(x, 2, 10, 12, 4, '#5a646e'); for (let xx = 3; xx < 14; xx += 2) R1(x, xx, 11, 1, 2, '#3a4450');
+      break;
+    }
+    case 'y': { // distributeur (boissons, en-cas)
+      R1(x, 1, 0, 14, 16, '#c84a3a'); R1(x, 1, 0, 14, 1, '#e86a5a'); R1(x, 2, 2, 8, 11, '#2a3a4a');
+      for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 3; i++) R1(x, 3 + i * 2 + (i > 0 ? i : 0), 3 + r2 * 4, 2, 2, ['#e9c43a', '#58b35a', '#4a8fe0'][(i + r2) % 3]);
+      R1(x, 11, 3, 3, 4, '#e8e0d0'); R1(x, 11, 9, 3, 2, '#1e2028');
       break;
     }
     case 'V': { // falaise / roche de montagne

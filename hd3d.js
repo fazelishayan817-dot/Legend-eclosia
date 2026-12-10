@@ -90,7 +90,7 @@
 
   /* ---------- Construction d'une carte en 3D ---------- */
   const CH = 16;
-  const BLOCK_H = { w: 1.35, R: 0.95, r: 0.42, F: 0.5, b: 0.62, S: 0.55, c: 0.72, C: 0.75, B: 1.2, t: 0.56, p: 0.6, G: 0.9, V: 0.9 };
+  const BLOCK_H = { w: 1.35, W: 1.35, K: 0.82, Z: 1.5, X: 0.8, U: 0.42, I: 1.3, y: 1.4, R: 0.95, r: 0.42, F: 0.5, b: 0.62, S: 0.55, c: 0.72, C: 0.75, B: 1.2, t: 0.56, p: 0.6, G: 0.9, V: 0.9 };
   const SKIP_BLOCK = new Set(['T', 'x', 'D', '~', 'L']);
   function instanced(geo, mat, items, cast = true, recv = true) {
     const m = new T.InstancedMesh(geo, mat, Math.max(1, items.length)); m.count = items.length; const O = new T.Object3D();
@@ -166,12 +166,17 @@
     for (const sy of [4, 24, 44]) { let xx = 3; while (xx < 60) { const w = 3 + Math.floor(r() * 4), h = 12 + Math.floor(r() * 6); bx.fillStyle = cols[Math.floor(r() * cols.length)]; bx.fillRect(xx, sy + 18 - h, w, h); bx.fillStyle = 'rgba(255,255,255,.25)'; bx.fillRect(xx, sy + 18 - h + 3, w, 1); xx += w + 1; } bx.fillStyle = '#6a4a30'; bx.fillRect(0, sy + 18, 64, 2); }
     const sc = mkCanvas(32, 32), sx = sc.getContext('2d'), gsc = sx.createLinearGradient(0, 0, 0, 32); gsc.addColorStop(0, '#9af0ff'); gsc.addColorStop(1, '#3aa8d0'); sx.fillStyle = gsc; sx.fillRect(0, 0, 32, 32); sx.fillStyle = 'rgba(255,255,255,.7)'; sx.fillRect(4, 6, 14, 2); sx.fillRect(4, 11, 20, 2); sx.fillRect(4, 16, 10, 2);
     const scr = ctex(sc);
+    const tvc = mkCanvas(32, 20), tvx = tvc.getContext('2d'), tg = tvx.createLinearGradient(0, 0, 0, 20); tg.addColorStop(0, '#7fd0ff'); tg.addColorStop(1, '#3a7ad0'); tvx.fillStyle = tg; tvx.fillRect(0, 0, 32, 20); tvx.fillStyle = '#58b35a'; tvx.fillRect(0, 13, 32, 7); tvx.fillStyle = '#ffe08a'; tvx.beginPath(); tvx.arc(24, 6, 3, 0, 7); tvx.fill();
+    const tvTex = ctex(tvc);
     return (W.res.props = {
       darkWood: std({ map: ctex(plankCanvas('#6a4a30')), roughness: 0.85 }), lightWood: std({ map: ctex(plankCanvas('#b8885a')), roughness: 0.7 }),
       signBoard: std({ map: ctex(plankCanvas('#c89a62', true)), roughness: 0.8 }), counter: std({ map: ctex(plankCanvas('#8a5a3c')), roughness: 0.75 }),
       metal: std({ color: '#3a4450', metalness: 0.4, roughness: 0.45 }), screen: std({ map: scr, emissiveMap: scr, emissive: '#ffffff', emissiveIntensity: 0.9, toneMapped: false }),
       books: std({ map: ctex(bk), roughness: 0.85 }), pot: std({ color: '#b0603a', roughness: 0.8 }), plant: std({ color: '#3a9a48', roughness: 0.8, flatShading: true }),
       stone: std({ color: '#7a7a86', roughness: 0.9 }), stoneLight: std({ color: '#a8a8b4', roughness: 0.6, metalness: 0.1 }),
+      linen: std({ color: '#f4f0e8', roughness: 0.95 }), blanket: ['#4a7ac8', '#c85a6a', '#5aa86a', '#d89a3a'].map(c => std({ color: c, roughness: 0.95 })),
+      fabric: ['#7a4a8a', '#3a6a8a', '#8a4a3a', '#4a7a5a'].map(c => std({ color: c, roughness: 0.95 })), plastic: std({ color: '#eeeaf2', roughness: 0.4 }), pink: std({ color: '#f06a8a', roughness: 0.45 }),
+      metalLight: std({ color: '#c4c8d0', metalness: 0.3, roughness: 0.5 }), goods: std({ map: ctex(tileHD('H', 'int', 1, 0)), roughness: 0.8 }), tv: std({ map: tvTex, emissiveMap: tvTex, emissive: '#ffffff', emissiveIntensity: 0.8, toneMapped: false }),
     });
   }
   function buildChunk(W, cx, cy) {
@@ -223,6 +228,41 @@
         g.add(instanced(box, M.stone, cells.map(([x, y]) => [x, 0.15, y, 0, 1, 0.8, 0.3, 0.8])));
         g.add(instanced(W.res.colG ||= new T.CylinderGeometry(0.2, 0.24, 1.1, 8), M.stoneLight, cells.map(([x, y]) => [x, 0.85, y])));
         g.add(instanced(W.res.gemG ||= new T.OctahedronGeometry(0.2), em, cells.map(([x, y]) => [x, 1.6, y]), false)); W.spinMats.push(em); continue; }
+      if (ch === 'Y') { const M = propMats(W), bl = M.blanket;   // lit : cadre, matelas, couverture, oreiller, tête de lit
+        g.add(instanced(box, M.darkWood, cells.map(([x, y]) => [x, 0.14, y, 0, 1, 0.9, 0.28, 0.98])));
+        g.add(instanced(box, M.linen, cells.map(([x, y]) => [x, 0.33, y + 0.02, 0, 1, 0.84, 0.12, 0.92])));
+        cells.forEach(([x, y], i) => g.add(instanced(box, bl[((hashStr(m.id) >>> 0) + x + y) % bl.length], [[x, 0.41, y + 0.14, 0, 1, 0.88, 0.07, 0.68]])));
+        g.add(instanced(box, M.linen, cells.map(([x, y]) => [x, 0.43, y - 0.3, 0, 1, 0.6, 0.1, 0.22])));
+        g.add(instanced(box, M.darkWood, cells.map(([x, y]) => [x, 0.38, y - 0.46, 0, 1, 0.92, 0.76, 0.08]))); continue; }
+      if (ch === 'E') { const M = propMats(W), f = M.fabric[(hashStr(m.id) >>> 2) % M.fabric.length];   // canapé tourné vers le fond de la pièce
+        g.add(instanced(box, f, cells.map(([x, y]) => [x, 0.2, y, 0, 1, 0.98, 0.4, 0.74])));
+        g.add(instanced(box, f, cells.map(([x, y]) => [x, 0.5, y + 0.28, 0, 1, 0.98, 0.5, 0.18])));
+        const isE = (x, y) => m.t[y] && m.t[y][x] === 'E', arms = [];
+        cells.forEach(([x, y]) => { if (!isE(x - 1, y)) arms.push([x - 0.44, 0.36, y, 0, 1, 0.12, 0.3, 0.74]); if (!isE(x + 1, y)) arms.push([x + 0.44, 0.36, y, 0, 1, 0.12, 0.3, 0.74]); });
+        if (arms.length) g.add(instanced(box, f, arms)); continue; }
+      if (ch === 'h') { const M = propMats(W), isT = (x, y) => m.t[y] && m.t[y][x] === 't', backs = [];   // chaise, dossier à l'opposé de la table
+        g.add(instanced(box, M.lightWood, cells.map(([x, y]) => [x, 0.36, y, 0, 1, 0.5, 0.06, 0.5])));
+        g.add(instanced(box, M.darkWood, cells.flatMap(([x, y]) => [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]].map(([a, b2]) => [x + a, 0.18, y + b2, 0, 1, 0.05, 0.36, 0.05]))));
+        cells.forEach(([x, y]) => { if (isT(x + 1, y)) backs.push([x - 0.23, 0.6, y, 0, 1, 0.05, 0.5, 0.5]); else if (isT(x - 1, y)) backs.push([x + 0.23, 0.6, y, 0, 1, 0.05, 0.5, 0.5]); else if (isT(x, y + 1)) backs.push([x, 0.6, y - 0.23, 0, 1, 0.5, 0.5, 0.05]); else backs.push([x, 0.6, y + 0.23, 0, 1, 0.5, 0.5, 0.05]); });
+        g.add(instanced(box, M.darkWood, backs)); continue; }
+      if (ch === 'v') { const M = propMats(W);   // télévision sur meuble bas
+        g.add(instanced(box, M.darkWood, cells.map(([x, y]) => [x, 0.2, y - 0.1, 0, 1, 0.92, 0.4, 0.5])));
+        g.add(instanced(box, M.metal, cells.map(([x, y]) => [x, 0.72, y - 0.18, 0, 1, 0.86, 0.56, 0.06])));
+        g.add(instanced(box, M.tv, cells.map(([x, y]) => [x, 0.72, y - 0.145, 0, 1, 0.78, 0.48, 0.01]), false));
+        g.add(instanced(box, M.metal, cells.map(([x, y]) => [x, 0.43, y - 0.18, 0, 1, 0.2, 0.06, 0.2]))); W.screens.push(M.tv); continue; }
+      if (ch === 'Q') { const M = propMats(W);   // machine de soin : socle blanc, bandeau rose, six logements de Sphères
+        g.add(instanced(box, M.plastic, cells.map(([x, y]) => [x, 0.42, y, 0, 1, 0.92, 0.84, 0.7])));
+        g.add(instanced(box, M.pink, cells.map(([x, y]) => [x, 0.86, y, 0, 1, 0.94, 0.06, 0.72])));
+        g.add(instanced(box, M.screen, cells.map(([x, y]) => [x, 0.6, y + 0.355, 0, 1, 0.5, 0.22, 0.01]), false));
+        g.add(instanced(W.res.slotG ||= new T.SphereGeometry(0.075, 10, 8), M.pink, cells.flatMap(([x, y]) => [0, 1, 2, 3, 4, 5].map(i => [x - 0.24 + (i % 3) * 0.24, 0.93, y - 0.12 + Math.floor(i / 3) * 0.22]))));
+        W.screens.push(M.screen); continue; }
+      if (ch === 'K') {   // cuisine : meubles bas à portes, plan de travail avec plaques ou évier
+        const fc = W.res.kitFront ||= (() => { const c = mkCanvas(32, 32), x = c.getContext('2d'); x.fillStyle = '#e8e2d6'; x.fillRect(0, 0, 32, 32); x.fillStyle = '#cfc7b8'; x.fillRect(1, 3, 14, 27); x.fillRect(17, 3, 14, 27); x.fillStyle = '#8a8478'; x.fillRect(12, 12, 2, 6); x.fillRect(18, 12, 2, 6); return std({ map: ctex(c), roughness: 0.7 }); })();
+        const plain = W.res.kitSide ||= std({ color: '#e0d9cc', roughness: 0.7 });
+        cells.forEach(([x, y]) => { const top = std({ map: ctex(tileHD('K', cpal, (x + y) % 2, 0)), roughness: 0.5 });
+          g.add(instanced(box, [plain, plain, top, plain, fc, plain], [[x, 0.41, y, 0, 1, 1, 0.82, 1]])); }); continue; }
+      if (ch === 'H') { const M = propMats(W);   // rayon : marchandises des deux côtés
+        g.add(instanced(box, [M.metalLight, M.metalLight, M.metalLight, M.metalLight, M.goods, M.goods], cells.map(([x, y]) => [x, 0.62, y, 0, 1, 0.96, 1.24, 0.62]))); continue; }
       const h = BLOCK_H[ch] || 0.6; g.add(instanced(box, blockMats(ch, cpal), cells.map(([x, y]) => [x, h / 2, y, 0, 1, 1, h, 1])));
     }
     if (trees.length) {
@@ -330,6 +370,14 @@
     const step = new T.Mesh(W.res.box ||= new T.BoxGeometry(1, 1, 1), W.res.stepM ||= std({ color: '#b8ad9c', roughness: 0.9 })); step.scale.set(1.1, 0.08, 0.35); step.position.set(b.door[0], 0.04, zf + 0.18); step.receiveShadow = true; g.add(step);
     return g;
   }
+  // intérieur : murs latéraux pleine hauteur et plinthe basse à l'avant (sauf devant la porte), pour une vraie pièce fermée
+  function buildRoomShell(W) {
+    const m = W.map, mats = blockMats('w', m.pal), box = W.res.box ||= new T.BoxGeometry(1, 1, 1), h = BLOCK_H.w, side = [], front = [];
+    for (let y = 0; y < m.h; y++) { side.push([-1, h / 2, y, 0, 1, 1, h, 1]); side.push([m.w, h / 2, y, 0, 1, 1, h, 1]); }
+    const exits = new Set(m.warps.filter(w => w.y === m.h - 1).map(w => w.x));
+    for (let x = -1; x <= m.w; x++) if (!exits.has(x)) front.push([x, 0.14, m.h - 0.38, 0, 1, 1, 0.28, 0.24]);
+    W.group.add(instanced(box, mats, side)); W.group.add(instanced(box, mats, front));
+  }
   function makeWorld(m) {
     const W = { map: m, layers: m.layers, group: new T.Group(), chunks: new Map(), res: {}, groundMats: [], windows: [], lampHeads: [], lamps: [], spin: [], spinMats: [], screens: [], building: false };
     scene.add(W.group);
@@ -339,7 +387,7 @@
     return W;
   }
   function buildBorder(W) {
-    const m = W.map; if (m.kind === 'int') return;
+    const m = W.map; if (m.kind === 'int') return buildRoomShell(W);
     const P = getPal(m.pal), base = m.border === 'T' ? '.' : m.border === 'R' || m.border === 'V' ? 'R' : m.border;
     // sol au-delà de la carte (répété)
     const bt = new T.CanvasTexture(tileHD(base === 'R' ? '.' : base, m.pal, 0, 0)); bt.encoding = T.sRGBEncoding; bt.wrapS = bt.wrapT = T.RepeatWrapping; bt.repeat.set(m.w + 80, m.h + 80);
@@ -435,7 +483,17 @@
     if (oldPS != null) PS = oldPS;
     u.tx.needsUpdate = true;
   }
+  // un sprite fait un peu plus d'une case de large : contre un mur ou un meuble haut sur le côté, on le décale légèrement
+  const TALL_SIDE = new Set(['w', 'W', 'B', 'H', 'I', 'Z', 'y', 'V', 'R']);
+  function sideNudge(X, Y) {
+    const x = Math.round(X), y = Math.round(Y), f = X - x; if (Math.abs(f) > 0.05) return 0;
+    const tall = (xx) => TALL_SIDE.has(tileAt(xx, y)) || (RT.map.kind === 'int' && (xx < 0 || xx >= RT.map.w));
+    const l = tall(x - 1), r = tall(x + 1); return l && !r ? 0.14 : r && !l ? -0.14 : 0;
+  }
+  let camYaw = 0, camStretch = 1;
+  const _eul = new T.Euler();
   function drawActors() {
+    _eul.setFromQuaternion(camera.quaternion, 'YXZ'); camYaw = _eul.y; camStretch = Math.min(1.42, 1 / Math.max(0.5, Math.cos(_eul.x)));
     const P = RT.P, sc = Math.max(4, Math.min(8, typeof PS === 'number' ? PS : 4));
     const list = [{ p: true, X: P.px / TS, Y: P.py / TS }];
     for (const n of RT.npcs) { const X = n.px / TS, Y = n.py / TS; if (Math.abs(X - list[0].X) < 16 && Math.abs(Y - list[0].Y) < 13) list.push({ n, X, Y }); }
@@ -444,10 +502,12 @@
       const s = slots[i], u = s.userData;
       if (u.cv.width !== CELLW * sc) { u.cv.width = CELLW * sc; u.cv.height = CELLH * sc; u.tx.dispose(); u.sig = ''; }
       const sig = sigOf(e, P); if (sig !== u.sig) { u.sig = sig; drawSlot(s, e, P); }
-      const gy = H3.groundAt(e.X, e.Y); s.visible = true; s.position.set(e.X, gy, e.Y); s.quaternion.copy(camera.quaternion);
+      // personnages debout (verticaux, tournés vers la caméra seulement à l'horizontale) : un sprite incliné vers la caméra
+      // plongeait la tête dans le mur ou le meuble situé derrière lui. La hauteur est compensée pour garder les proportions à l'écran.
+      const gy = H3.groundAt(e.X, e.Y); s.visible = true; s.position.set(e.X + sideNudge(e.X, e.Y), gy, e.Y); s.rotation.set(0, camYaw, 0);
       // respiration des PNJ immobiles (faite en 3D, sans redessiner)
       const br = !e.p && e.n && !e.n.mv && (e.n.kind === 'npc' || e.n.kind === 'trainer') ? 1 + Math.sin(RT.frame / 26 + (e.n.hx || 0) * 1.3 + (e.n.hy || 0)) * 0.012 : 1;
-      s.scale.set(1 / br, br, 1);
+      s.scale.set(1 / br, br * camStretch, 1);
       const bl = slots.blobs[i], nk = e.n && e.n.kind; bl.visible = !(e.p && P.surf) && nk !== 'legend'; bl.position.set(e.X, gy + 0.02, e.Y + 0.05);
     });
     for (let i = list.length; i < NSLOT; i++) { slots[i].visible = false; slots.blobs[i].visible = false; slots[i].userData.sig = ''; }

@@ -762,28 +762,39 @@ function genSummit(id) {
 }
 
 // ---- Intérieurs ----
+// Légende : w mur, W mur avec fenêtre, o sol, k paillasson de sortie, J tapis, c comptoir, C ordinateur, B bibliothèque,
+// H rayon de magasin, t table, h chaise, p plante, Y lit, K cuisine, Z frigo, E canapé, v télévision, Q machine de soin,
+// X caisse, U tapis roulant, I machine, y distributeur. Le personnel se tient derrière son comptoir, jamais dans un mur.
 const INT_TPL = {
-  center: { w: 11, h: 8, rows: ['wwwwwwwwwww', 'wwwwwwwwwww', 'ooocccccoCo', 'ooooooooooo', 'ooooooooooo', 'ooooooooooo', 'poooooooooo', 'ooooookoooo'], mat: [5, 7] },
-  shop: { w: 11, h: 8, rows: ['wwwwwwwwwww', 'wwwwwwwwwww', 'cccoooBBBBo', 'ooooooooooo', 'ooBBooooBBo', 'ooooooooooo', 'ooooooooooo', 'ooooookoooo'], mat: [5, 7] },
-  house: { w: 9, h: 7, rows: ['wwwwwwwww', 'wwwwwwwww', 'oBBoooopo', 'ooooooooo', 'ooottoooo', 'ooooooooo', 'ooookoooo'], mat: [4, 6] },
-  home: { w: 9, h: 7, rows: ['wwwwwwwww', 'wwwwwwwww', 'oBBoooCpo', 'ooooooooo', 'ooottoooo', 'ooooooooo', 'ooookoooo'], mat: [4, 6] },
-  lab: { w: 11, h: 10, rows: ['wwwwwwwwwww', 'wwwwwwwwwww', 'BBBoooooBBB', 'ooooooooooo', 'oooooottttoo'.slice(0, 11), 'ooooooooooo', 'oCooooooooC', 'ooooooooooo', 'poooooooooo', 'ooooookoooo'], mat: [5, 9] },
+  center: { w: 11, h: 8, rows: ['wwwwwwwwwww', 'wWwwwwwwwWw', 'poyoQoQopCC', 'ooocccccooo', 'ooooooooooo', 'oEEoooooEEo', 'poooooooooy', 'oooookooooo'], mat: [5, 7] },
+  shop: { w: 11, h: 8, rows: ['wwwwwwwwwww', 'wWwwwwwwwWw', 'XoXoHHHoHHH', 'cccoooooooo', 'ooooHHoHHoo', 'ooooooooooo', 'poooooooooy', 'oooookooooo'], mat: [5, 7] },
+  house: { w: 9, h: 7, rows: ['wwwwwwwww', 'wWwwwwwWw', 'ZKKoovoBY', 'oooooJooo', 'ohthoEooo', 'ooooooooo', 'poookooop'], mat: [4, 6] },
+  home: { w: 9, h: 7, rows: ['wwwwwwwww', 'wWwwwwwWw', 'ZKKoovoCY', 'oooooJooo', 'ohthoEooo', 'ooooooooo', 'poookooop'], mat: [4, 6] },
+  lab: { w: 11, h: 10, rows: ['wwwwwwwwwww', 'wWwwwwwwwWw', 'BBIoooooIBB', 'ooooooooooo', 'ooooootttto', 'ooooooooooo', 'oCooooooooC', 'oIooooooooo', 'poooooooooo', 'oooookooooo'], mat: [5, 9] },
 };
+// variantes de maisons d'habitants (même taille, même porte) : chambre, cuisine, coin salon
+const HOUSE_TPL = [
+  INT_TPL.house.rows,
+  ['wwwwwwwww', 'wwWwwwWww', 'YovBoZKKK', 'YoJohthoo', 'oEEoooooo', 'ooooooooo', 'poookooop'],
+  ['wwwwwwwww', 'wWwwwwwWw', 'BvoYoopKZ', 'oJoohthoo', 'oEooooooo', 'ooooooooo', 'poookoooo'],
+  ['wwwwwwwww', 'wWwwWwwWw', 'KKZovoYoY', 'ooooJoooo', 'hthoEEooo', 'ooooooooo', 'poookooop'],
+];
+function houseRows(id) { return HOUSE_TPL[hashStr(id) % HOUSE_TPL.length].map(r => r.split('')); }
 function genInterior(id, def) {
   const town = TOWNS[def.parent];
   const reg = town.reg;
   const kind = def.kind;
   let t, W, H, mat, pal = 'int', npcs = [], music = 'center', name = town.name;
   if (INT_TPL[kind]) {
-    const tp = INT_TPL[kind]; W = tp.w; H = tp.h; t = tp.rows.map(r => r.split('')); mat = tp.mat;
+    const tp = INT_TPL[kind]; W = tp.w; H = tp.h; t = (kind === 'house' ? houseRows(id) : tp.rows.map(r => r.split(''))); mat = tp.mat;
   }
   if (kind === 'center') {
     name = 'Centre de Soin';
-    npcs.push({ kind: 'npc', x: 5, y: 1, dir: 'down', pal: PALS.nurse, script: 'nurse' });
+    npcs.push({ kind: 'npc', x: 5, y: 2, dir: 'down', pal: PALS.nurse, script: 'nurse' });
     npcs.push({ kind: 'npc', x: 2, y: 4, dir: 'right', pal: NPC_PALS[hashStr(id) % 10], text: pick(rng(hashStr(id)), HINTS[reg]), wander: 1 });
   } else if (kind === 'shop') {
     name = 'Boutique'; music = 'town1';
-    npcs.push({ kind: 'npc', x: 1, y: 1, dir: 'down', pal: PALS.clerk, script: 'shop' });
+    npcs.push({ kind: 'npc', x: 1, y: 2, dir: 'down', pal: PALS.clerk, script: 'shop' });
     npcs.push({ kind: 'npc', x: 7, y: 5, dir: 'up', pal: NPC_PALS[(hashStr(id) + 3) % 10], text: pick(rng(hashStr(id) + 1), ["Je fais toujours le plein de Baumes avant de partir.", "Les Encens éloignent les créatures plus faibles que ta première créature.", "Plus tu as de badges, plus la boutique propose d'articles !"]) });
   } else if (kind === 'house') {
     name = town.name; music = reg === 'brumaire' ? 'town2' : 'town1';
@@ -792,7 +803,7 @@ function genInterior(id, def) {
     npcs.push({ kind: 'npc', x: 2, y: 5, dir: 'right', pal: NPC_PALS[(hashStr(id) + 7) % 10], text: pick(rng(hashStr(id) + 9), town.lines || ["Il fait bon vivre ici."]), wander: 1 });
   } else if (kind === 'home') {
     name = 'Maison'; music = 'town1';
-    npcs.push({ kind: 'npc', x: 2, y: 4, dir: 'right', pal: PALS.mom, script: 'mom' });
+    npcs.push({ kind: 'npc', x: 2, y: 3, dir: 'down', pal: PALS.mom, script: 'mom' });
   } else if (kind === 'lab') {
     name = 'Labo du Prof. Sauge'; music = 'town1';
     npcs.push({ kind: 'npc', x: 5, y: 2, dir: 'down', pal: PALS.prof, script: 'prof' });
@@ -804,6 +815,7 @@ function genInterior(id, def) {
     W = 11; H = 17; pal = 'gym:' + gym.type; music = 'route'; name = 'Arène de ' + town.name;
     t = newGrid(W, H, 'g');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (y < 2 || x === 0 || x === W - 1) t[y][x] = 'w';
+    t[1][2] = t[1][5] = t[1][8] = 'W'; t[H - 2][1] = t[H - 2][W - 2] = 'p';
     mat = [5, H - 1]; t[H - 1][5] = 'k';
     for (const [x, y] of [[3, 15], [7, 15], [3, 3], [7, 3]]) t[y][x] = 'G';
     const R = rng(hashStr(id));
