@@ -442,5 +442,19 @@ optionsScreen = async function () {
    JEU HORS LIGNE : service worker (sur https ou localhost)
    ============================================================ */
 if ('serviceWorker' in navigator && /^(https:|http:\/\/localhost|http:\/\/127\.)/.test(location.href)) {
-  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { }); });
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update().catch(() => { }); }).catch(() => { });
+  });
+  // Quand une nouvelle version du jeu prend la main au lancement, on recharge une fois pour l'afficher.
+  if (navigator.serviceWorker.controller) {
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // seulement au lancement, pour ne jamais couper une partie en cours
+      if (!reloaded && performance.now() < 10000) { reloaded = true; location.reload(); }
+    });
+  }
+  // Appli rouverte depuis l'écran d'accueil : on vérifie s'il y a une mise à jour.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { });
+  });
 }
