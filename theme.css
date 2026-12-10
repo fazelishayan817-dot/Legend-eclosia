@@ -105,14 +105,14 @@ body { font-family: var(--pix); }
   --muted: #8b7560; --dim: #8b7560;
 }
 #ui .dlg, #ui .menu, #ui .hud, #ui .btext, #ui .loc, #ui .toast, #ui .money, #ui .qty, #ui .sdesc, #ui .saveinfo, #ui .minfo, #ui .pcprev, #objx {
-  background: linear-gradient(165deg, rgba(253, 248, 240, 0.95) 0%, rgba(244, 233, 216, 0.94) 100%);
+  background: linear-gradient(165deg, rgba(253, 246, 236, 0.72) 0%, rgba(240, 226, 206, 0.66) 100%);
   color: #3a2e24; border: 1px solid rgba(196, 160, 120, 0.5);
-  -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
-  box-shadow: 0 calc(var(--px, 1px) * 3) calc(var(--px, 1px) * 12) rgba(70, 40, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(16px) saturate(1.25) brightness(1.06); backdrop-filter: blur(16px) saturate(1.25) brightness(1.06);
+  box-shadow: 0 calc(var(--px, 1px) * 3) calc(var(--px, 1px) * 12) rgba(70, 40, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 #objx { color: #3a2e24; } #objx .oh b { color: #8b7560; } #objx .od { color: #c4673f; }
-#clockx { background: rgba(250, 243, 232, 0.9); color: #5a4232; border-color: rgba(196, 160, 120, 0.55); }
-#ui .panel { background: linear-gradient(170deg, rgba(252, 246, 236, 0.98), rgba(240, 228, 210, 0.98)); color: #3a2e24; }
+#clockx { background: rgba(250, 243, 232, 0.68); color: #5a4232; border-color: rgba(196, 160, 120, 0.55); }
+#ui .panel { background: linear-gradient(170deg, rgba(252, 246, 236, 0.84), rgba(238, 224, 204, 0.8)); color: #3a2e24; -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); }
 #ui .dlg .spk { background: #c4673f; color: #fff8ef; box-shadow: 0 calc(var(--px) * 1) calc(var(--px) * 4) rgba(120, 60, 30, .25); }
 #ui .loc { color: #b8683c; }
 #ui .mi, #ui .gi { color: #3a2e24; }
@@ -124,7 +124,7 @@ body { font-family: var(--pix); }
 #ui .bar { background: rgba(90, 60, 40, 0.16); }
 #ui .xpb { background: rgba(90, 60, 40, 0.12); }
 #ui .hpl b { color: #c4673f; }
-#ui .pslot { background: rgba(255, 255, 255, 0.55); border-color: rgba(196, 160, 120, 0.4); color: #3a2e24; }
+#ui .pslot { background: rgba(255, 255, 255, 0.4); border-color: rgba(196, 160, 120, 0.4); color: #3a2e24; }
 #ui .pslot.sel { border-color: #c4673f; box-shadow: 0 0 0 calc(var(--px) * .8) rgba(196, 103, 63, .45); }
 #ui .pslot.swap { background: rgba(196, 103, 63, 0.14); }
 #ui .sr td { border-bottom-color: rgba(120, 90, 60, 0.15); }
