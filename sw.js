@@ -1,7 +1,7 @@
 /* Légendes Éclosia : jeu hors ligne.
    Chaque fichier du jeu est gardé en cache dès qu'il a été chargé une fois.
    Le cache sert tout de suite, puis se met à jour en arrière-plan quand le réseau répond. */
-const CACHE = 'eclosia-v5';
+const CACHE = 'eclosia-v6';
 const CORE = ['./', 'index.html', 'theme.css', 'data.js', 'game.js', 'battle.js', 'extras.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
