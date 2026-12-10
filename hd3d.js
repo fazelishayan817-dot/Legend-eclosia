@@ -29,7 +29,7 @@
   let world = null;   // carte courante en 3D
   let BLOB_G = null, BLOB_M = null;
   let lastT = 0, envK = { night: 0, rain: 0, fog: 0, snow: 0, pollen: 0 };
-  const CELLW = 40, CELLH = 48, NSLOT = 32, CHAR = 1.25;   // CHAR : taille des personnages par rapport aux cases (façon HD-2D)
+  const CELLW = 40, CELLH = 48, NSLOT = 32, CHAR = 1.25, LEAN = Math.PI / 4;   // LEAN : inclinaison des personnages (45°)   // CHAR : taille des personnages par rapport aux cases (façon HD-2D)
   function init() {
     const screen = document.getElementById('screen'), cv = document.getElementById('cv'); if (!screen || !cv) return false;
     glc = document.createElement('canvas'); glc.id = 'gl3d';
@@ -54,10 +54,23 @@
     for (let i = 0; i < NSLOT; i++) {
       const cv = mkCanvas(CELLW * 4, CELLH * 4), tx = new T.CanvasTexture(cv); tx.encoding = T.sRGBEncoding; tx.generateMipmaps = false; tx.minFilter = T.LinearFilter; tx.magFilter = T.NearestFilter;
       const mat = std({ map: tx, transparent: true, alphaTest: 0.3, roughness: 0.9 });
-      const m = new T.Mesh(pg, mat); m.castShadow = true; m.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tx, alphaTest: 0.5 });
+      // personnage incliné vers l'arrière (façon HD-2D), mais profondeur calculée comme s'il était debout :
+      // il reste devant le mur ou le meuble situé derrière lui, au lieu d'y enfoncer la tête
+      const uni = { uFoot: { value: new T.Vector3() }, uBack: { value: new T.Vector2(0, -1) }, uLean: { value: LEAN } };
+      mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, uni);
+        sh.vertexShader = 'uniform vec3 uFoot; uniform vec2 uBack; uniform float uLean;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+          vec4 wv = modelMatrix * vec4(transformed, 1.0);
+          float hh = wv.y - uFoot.y;   // sans borne : le plan est un seul quadrilatère, tout doit pivoter autour des pieds
+          vec3 tw = vec3(wv.x + uBack.x * hh * sin(uLean), uFoot.y + hh * cos(uLean), wv.z + uBack.y * hh * sin(uLean));
+          vec4 mvPosition = viewMatrix * vec4(tw, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+          vec4 cvz = projectionMatrix * viewMatrix * wv;
+          gl_Position.z = cvz.z / cvz.w * gl_Position.w;`); };
+      const m = new T.Mesh(pg, mat); m.castShadow = false;   // l'ombre ronde (blob) suffit : l'ombre portée d'un sprite plat tombait une demi-case devant les pieds
+      m.customDepthMaterial = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tx, alphaTest: 0.5 });
       m.position.y = (CELLH / 32 - 6 / 16) * CHAR;
       const piv = new T.Group(); piv.add(m); piv.visible = false; scene.add(piv);
-      piv.userData = { cv, ctx: cv.getContext('2d'), tx, mesh: m, sig: '' }; slots.push(piv);
+      piv.userData = { cv, ctx: cv.getContext('2d'), tx, mesh: m, sig: '', uni }; slots.push(piv);
       const bl = new T.Mesh(BLOB_G, BLOB_M); bl.visible = false; scene.add(bl); slots.blobs.push(bl);
     }
     halo = new T.Mesh(new T.RingGeometry(0.34, 0.47, 40), new T.MeshBasicMaterial({ color: '#fff8e0', transparent: true, depthWrite: false, toneMapped: false })); halo.rotation.x = -Math.PI / 2; scene.add(halo);
@@ -90,7 +103,7 @@
 
   /* ---------- Construction d'une carte en 3D ---------- */
   const CH = 16;
-  const BLOCK_H = { w: 1.35, W: 1.35, 9: 1.35, K: 0.82, Z: 1.5, X: 0.8, U: 0.42, I: 1.3, y: 1.4, R: 0.95, r: 0.42, F: 0.5, b: 0.62, S: 0.55, c: 0.72, C: 0.75, B: 1.2, t: 0.56, p: 0.6, G: 0.9, V: 0.9 };
+  const BLOCK_H = { w: 1.35, W: 1.35, 9: 1.35, '@': 1.35, K: 0.82, Z: 1.5, X: 0.8, U: 0.42, I: 1.3, y: 1.4, R: 0.95, r: 0.42, F: 0.5, b: 0.62, S: 0.55, c: 0.72, C: 0.75, B: 1.2, t: 0.56, p: 0.6, G: 0.9, V: 0.9 };
   const SKIP_BLOCK = new Set(['T', 'x', 'D', '~', 'L']);
   function instanced(geo, mat, items, cast = true, recv = true) {
     const m = new T.InstancedMesh(geo, mat, Math.max(1, items.length)); m.count = items.length; const O = new T.Object3D();
@@ -191,7 +204,7 @@
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
       const ch = m.t[y][x];
       if (ch === 'T') trees.push([x, y]); else if (ch === '"') tall.push([x, y]); else if (ch === '~') water.push([x, y]); else if (ch === 'L') lamps.push([x, y]);
-      else if ((SOLID.has(ch) && !SKIP_BLOCK.has(ch)) || ch === '7') (by[ch] ||= []).push([x, y]);
+      else if ((SOLID.has(ch) && !SKIP_BLOCK.has(ch)) || ch === '7' || ch === '#' || ch === '%') (by[ch] ||= []).push([x, y]);
     }
     const box = W.res.box ||= new T.BoxGeometry(1, 1, 1), rr = rng(hashStr(m.id + ':props' + cx + ',' + cy));
     for (const ch in by) {
@@ -262,6 +275,9 @@
         const plain = W.res.kitSide ||= std({ color: '#e0d9cc', roughness: 0.7 });
         cells.forEach(([x, y]) => { const top = std({ map: ctex(tileHD('K', cpal, (x + y) % 2, 0)), roughness: 0.5 });
           g.add(instanced(box, [plain, plain, top, plain, fc, plain], [[x, 0.41, y, 0, 1, 1, 0.82, 1]])); }); continue; }
+      if (ch === '#' || ch === '%') { const M = propMats(W), wood = !P.fs || ['bois', 'clair', 'sombre', 'tomette'].includes(P.fs), sm = wood ? M.lightWood : M.stoneLight, rail = wood ? M.darkWood : M.metal;
+        if (ch === '#') g.add(instanced(box, sm, cells.flatMap(([x, y]) => [0, 1, 2, 3].map(i => [x, (i + 1) * 0.16, y + 0.375 - i * 0.25, 0, 1, 0.86, (i + 1) * 0.32, 0.25]))));   // marches qui montent vers le mur
+        g.add(instanced(box, rail, cells.flatMap(([x, y]) => [[x - 0.46, 0.45, y, 0, 1, 0.06, 0.9, 1], [x + 0.46, 0.45, y, 0, 1, 0.06, 0.9, 1]]))); continue; }
       if (ch === '7') { const M = propMats(W), gl = W.res.glassM ||= std({ color: '#9fd4f0', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false });   // escalator : rampes vitrées, main courante noire
         g.add(instanced(box, gl, cells.flatMap(([x, y]) => [[x - 0.48, 0.45, y, 0, 1, 0.04, 0.8, 1], [x + 0.48, 0.45, y, 0, 1, 0.04, 0.8, 1]]), false));
         g.add(instanced(box, W.res.railM ||= std({ color: '#1e2028', roughness: 0.4 }), cells.flatMap(([x, y]) => [[x - 0.48, 0.88, y, 0, 1, 0.08, 0.06, 1], [x + 0.48, 0.88, y, 0, 1, 0.08, 0.06, 1]]))); continue; }
@@ -504,6 +520,12 @@
         if (img) x.drawImage(img, 12, 26, 16, 16); else drawNpcCell(x, n, 12, 30); }
     } catch (err) { }
     if (oldPS != null) PS = oldPS;
+    // les pieds du dessin touchent le sol : on cale le bas du sprite sur la case (sinon le perso semble flotter une demi-case plus loin)
+    if (e.p || (e.n && (e.n.kind === 'npc' || e.n.kind === 'trainer' || !e.n.kind))) {
+      try { const H = u.cv.height, Wd = u.cv.width, y0 = H >> 1, d = x.getImageData(0, y0, Wd, H - y0).data; let foot = 0;
+        for (let yy = H - y0 - 1; yy >= 0 && !foot; yy--) { const r = yy * Wd * 4; for (let xx = 3; xx < Wd * 4; xx += 4) if (d[r + xx] > 60) { foot = y0 + yy + 1; break; } }
+        if (foot) { const PH = CELLH / 16 * CHAR; u.mesh.position.y = foot / H * PH - PH / 2 - 0.04; } } catch (err) { }
+    }
     u.tx.needsUpdate = true;
   }
   // un sprite fait un peu plus d'une case de large : contre un mur ou un meuble haut sur le côté, on le décale légèrement
@@ -516,7 +538,8 @@
   let camYaw = 0, camStretch = 1;
   const _eul = new T.Euler();
   function drawActors() {
-    _eul.setFromQuaternion(camera.quaternion, 'YXZ'); camYaw = _eul.y; camStretch = Math.min(1.42, 1 / Math.max(0.5, Math.cos(_eul.x)));
+    _eul.setFromQuaternion(camera.quaternion, 'YXZ'); camYaw = _eul.y; camStretch = Math.min(1.42, 1 / Math.max(0.5, Math.cos(Math.abs(_eul.x) - (H3.lean != null ? H3.lean : LEAN))));
+    const bx = -Math.sin(camYaw), bz = -Math.cos(camYaw);
     const P = RT.P, sc = Math.max(4, Math.min(8, typeof PS === 'number' ? PS : 4));
     const list = [{ p: true, X: P.px / TS, Y: P.py / TS }];
     for (const n of RT.npcs) { const X = n.px / TS, Y = n.py / TS; if (Math.abs(X - list[0].X) < 16 && Math.abs(Y - list[0].Y) < 13) list.push({ n, X, Y }); }
@@ -527,7 +550,7 @@
       const sig = sigOf(e, P); if (sig !== u.sig) { u.sig = sig; drawSlot(s, e, P); }
       // personnages debout (verticaux, tournés vers la caméra seulement à l'horizontale) : un sprite incliné vers la caméra
       // plongeait la tête dans le mur ou le meuble situé derrière lui. La hauteur est compensée pour garder les proportions à l'écran.
-      const gy = H3.groundAt(e.X, e.Y); s.visible = true; s.position.set(e.X + sideNudge(e.X, e.Y), gy, e.Y); s.rotation.set(0, camYaw, 0);
+      const gy = H3.groundAt(e.X, e.Y); s.visible = true; s.position.set(e.X + sideNudge(e.X, e.Y), gy, e.Y); s.rotation.set(0, camYaw, 0); u.uni.uFoot.value.set(s.position.x, gy, e.Y); u.uni.uBack.value.set(bx, bz); u.uni.uLean.value = H3.lean != null ? H3.lean : LEAN;
       // respiration des PNJ immobiles (faite en 3D, sans redessiner)
       const br = !e.p && e.n && !e.n.mv && (e.n.kind === 'npc' || e.n.kind === 'trainer') ? 1 + Math.sin(RT.frame / 26 + (e.n.hx || 0) * 1.3 + (e.n.hy || 0)) * 0.012 : 1;
       s.scale.set(1 / br, br * camStretch, 1);
@@ -625,6 +648,7 @@
     } catch (e) { console.warn('post-traitement indisponible', e); }
     return out;
   }
+
 
   H3.debug = () => ({ atlas: slots[0] && slots[0].userData.cv, slots: () => slots.map(s => s.userData.cv), chunk: (cx, cy) => chunkGround(RT.map, cx, cy), building: b => { const c = mkCanvas(b.w * TS * 2, b.h * TS * 2), x = c.getContext('2d'); x.scale(2, 2); x.translate(-b.x * TS, -b.y * TS); drawBuilding(x, b); return c; } });
   /* ---------- Branchement sur le jeu ---------- */

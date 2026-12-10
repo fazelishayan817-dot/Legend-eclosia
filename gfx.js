@@ -67,7 +67,7 @@ function getPal(key) {
 
 // ---------- Tuiles ----------
 const TILE_CACHE = {};
-const SOLID = new Set('T~bSFrRxwcCBtpGVLWYKZEvhQHXUIy05689'.split(''));
+const SOLID = new Set('T~bSFrRxwcCBtpGVLWYKZEvhQHXUIy05689@'.split(''));
 function tileCanvas(ch, palKey, v, f) {
   const key = palKey + '|' + ch + '|' + v + '|' + f;
   if (TILE_CACHE[key]) return TILE_CACHE[key];
@@ -393,6 +393,28 @@ function paintTile(x, ch, P, v, f, palKey) {
       const c = ['#e05a4a', '#3a8ae0', '#e9a83a', '#5ab86a', '#a35cc6'][v % 5];
       R1(x, 0, 3, 16, 7, c); R1(x, 0, 3, 16, 1, lhex(c, 0.4)); R1(x, 0, 9, 16, 1, dhex(c, 0.3));
       for (let i = 0; i < 4; i++) R1(x, 2 + i * 4, 5, 2, 3, '#ffffff');
+      break;
+    }
+    // ---- Circulations entre étages ----
+    case '#': { // escalier qui monte (contre le mur du fond)
+      const wood = !P.fs || ['bois', 'clair', 'sombre', 'tomette'].includes(P.fs), c = wood ? '#a8784a' : '#b4b6bc';
+      R1(x, 0, 0, 16, 16, dhex(c, 0.35));
+      for (let i = 0; i < 5; i++) { const yy = 13 - i * 3, k = 0.05 * i; R1(x, 2, yy, 12, 3, lhex(c, k)); R1(x, 2, yy, 12, 1, lhex(c, 0.3 + k)); }
+      R1(x, 0, 0, 2, 16, dhex(c, 0.5)); R1(x, 14, 0, 2, 16, dhex(c, 0.5)); R1(x, 0, 0, 1, 16, '#2a2a30'); R1(x, 15, 0, 1, 16, '#2a2a30');
+      R1(x, 6, 3, 4, 1, '#ffffff'); R1(x, 7, 2, 2, 1, '#ffffff');
+      break;
+    }
+    case '%': { // escalier qui descend
+      floor(); const wood = !P.fs || ['bois', 'clair', 'sombre', 'tomette'].includes(P.fs), c = wood ? '#a8784a' : '#b4b6bc';
+      R1(x, 1, 0, 14, 16, '#1e1a18');
+      for (let i = 0; i < 5; i++) { const yy = 1 + i * 3; R1(x, 3, yy, 10, 2, dhex(c, 0.1 + i * 0.15)); R1(x, 3, yy, 10, 1, dhex(c, i * 0.15)); }
+      R1(x, 1, 0, 2, 16, '#3a3e46'); R1(x, 13, 0, 2, 16, '#3a3e46'); R1(x, 1, 0, 1, 16, '#8a8e96'); R1(x, 14, 0, 1, 16, '#8a8e96');
+      break;
+    }
+    case '@': { // ascenseur dans le mur
+      R1(x, 0, 0, 16, 16, P.tr); R1(x, 0, 12, 16, 4, P.trk);
+      R1(x, 1, 1, 14, 15, '#6a7080'); R1(x, 2, 4, 12, 12, '#b8c0cc'); R1(x, 7, 4, 2, 12, '#7a8290'); R1(x, 2, 4, 12, 1, '#e0e6ee');
+      R1(x, 5, 1, 6, 2, '#1e2028'); R1(x, 6, 1, 1, 2, '#ff8a3a'); R1(x, 8, 1, 2, 2, '#58e08a');
       break;
     }
     case 'V': { // falaise / roche de montagne
