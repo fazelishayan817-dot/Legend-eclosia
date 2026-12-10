@@ -95,7 +95,7 @@ const TOWNS = {
     house: { text: "Tu pars pour un long voyage ? Tiens, ça te servira.", gift: ['baume', 3] } },
   t2: { name: 'Mousselande', gym: 1, desc: "Mousselande : la cité taillée dans la roche.",
     lines: ["Les mineurs ont trouvé des fresques : un grand oiseau doré qui tient quatre terres dans ses serres.", "Opaline a fondé son arène dans une ancienne carrière.", "Les types Roc craignent l'Eau et la Flore."],
-    house: { text: "Les Super Sphères capturent mieux. Prends-en quelques-unes.", gift: ['supersphere', 3] } },
+    house: { text: "Les Sphères Ambre capturent mieux. Prends-en quelques-unes.", gift: ['supersphere', 3] } },
   t3: { name: 'Port-Corail', gym: 2, layout: { NW: 'center', NE: 'shop', SW: 'gym', SE: 'dock' }, desc: "Port-Corail : la porte vers le large.",
     lines: ["Le ferry pour Éclosia n'accepte que les champions de la Ligue.", "Des gens habillés de violet rôdent sur le port. L'Ordre Éclipse, à ce qu'on dit...", "Avec le badge de Marin, une créature Eau pourra te porter sur l'eau."],
     house: { text: "Je ne peux plus m'occuper de cette créature. Elle sera mieux avec toi.", giftMon: ['tortumousse', 15] } },
@@ -784,7 +784,7 @@ function genInterior(id, def) {
   } else if (kind === 'shop') {
     name = 'Boutique'; music = 'town1';
     npcs.push({ kind: 'npc', x: 1, y: 1, dir: 'down', pal: PALS.clerk, script: 'shop' });
-    npcs.push({ kind: 'npc', x: 7, y: 5, dir: 'up', pal: NPC_PALS[(hashStr(id) + 3) % 10], text: pick(rng(hashStr(id) + 1), ["Je fais toujours le plein de Baumes avant de partir.", "Les Repousses éloignent les créatures plus faibles que ta première créature.", "Plus tu as de badges, plus la boutique propose d'articles !"]) });
+    npcs.push({ kind: 'npc', x: 7, y: 5, dir: 'up', pal: NPC_PALS[(hashStr(id) + 3) % 10], text: pick(rng(hashStr(id) + 1), ["Je fais toujours le plein de Baumes avant de partir.", "Les Encens éloignent les créatures plus faibles que ta première créature.", "Plus tu as de badges, plus la boutique propose d'articles !"]) });
   } else if (kind === 'house') {
     name = town.name; music = reg === 'brumaire' ? 'town2' : 'town1';
     const h = town.house || { text: "Bienvenue chez nous !" };

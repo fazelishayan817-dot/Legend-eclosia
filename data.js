@@ -160,6 +160,127 @@ const MOVES = {
   griffedraco: { n: 'Griffe Draco', t: 'dragon', c: 'p', pw: 80, ac: 100, pp: 15 },
   cometedraconique: { n: 'Comète Draconique', t: 'dragon', c: 's', pw: 120, ac: 90, pp: 5, fx: { self: [['spa', -2]] } },
   dansedraco: { n: 'Danse Draco', t: 'dragon', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['atk', 1], ['spe', 1]] } },
+
+  // ---------- Nouvelles capacités (v2) ----------
+  // fx supplémentaires : conf (chance de confusion, %), hits ([min, max] coups), weather (météo posée), st: 'tox' (poison grave), acc/eva dans foe/self
+  // Normal
+  paschasse: { n: 'Pas Chassé', t: 'normal', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['eva', 1]] } },
+  rafalecoups: { n: 'Rafale de Coups', t: 'normal', c: 'p', pw: 20, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  voixgrave: { n: 'Voix Grave', t: 'normal', c: 'x', ac: 100, pp: 30, fx: { foe: [['spa', -1]] } },
+  hurlementsourd: { n: 'Hurlement Sourd', t: 'normal', c: 's', pw: 90, ac: 100, pp: 10, fx: { conf: 20 } },
+  coupcalcule: { n: 'Coup Calculé', t: 'normal', c: 'p', pw: 75, ac: 100, pp: 15, fx: { crit: 1 } },
+  fracasgeant: { n: 'Fracas Géant', t: 'normal', c: 'p', pw: 120, ac: 90, pp: 5, fx: { recoil: 0.33 } },
+  // Feu
+  zenithardent: { n: 'Zénith Ardent', t: 'feu', c: 'x', ac: 0, pp: 5, tgt: 'self', fx: { weather: 'soleil' } },
+  pluiecendres: { n: 'Pluie de Cendres', t: 'feu', c: 's', pw: 25, ac: 100, pp: 20, fx: { hits: [2, 5], st: 'brn', ch: 5 } },
+  poingbraise: { n: 'Poing de Braise', t: 'feu', c: 'p', pw: 75, ac: 100, pp: 15, fx: { st: 'brn', ch: 10 } },
+  coeurvolcan: { n: 'Cœur de Volcan', t: 'feu', c: 'p', pw: 120, ac: 100, pp: 5, fx: { recoil: 0.33, st: 'brn', ch: 10 } },
+  fumeenoire: { n: 'Fumée Noire', t: 'feu', c: 'x', ac: 100, pp: 20, fx: { foe: [['acc', -1]] } },
+  brasierinterieur: { n: 'Brasier Intérieur', t: 'feu', c: 's', pw: 70, ac: 100, pp: 15, fx: { self: [['spa', 1]], sch: 30 } },
+  // Eau
+  appelnuees: { n: 'Appel des Nuées', t: 'eau', c: 'x', ac: 0, pp: 5, tgt: 'self', fx: { weather: 'pluie' } },
+  lamemarine: { n: 'Lame Marine', t: 'eau', c: 'p', pw: 70, ac: 100, pp: 15, fx: { crit: 1 } },
+  mareenoire: { n: 'Marée Noire', t: 'eau', c: 's', pw: 65, ac: 100, pp: 15, fx: { foe: [['acc', -1]], fch: 30 } },
+  geyser: { n: 'Geyser', t: 'eau', c: 's', pw: 90, ac: 100, pp: 10 },
+  tourbillonmarin: { n: 'Tourbillon Marin', t: 'eau', c: 'p', pw: 100, ac: 90, pp: 10, fx: { conf: 20 } },
+  voilebrume: { n: 'Voile de Brume', t: 'eau', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['eva', 1]] } },
+  // Flore
+  nuagepollen: { n: 'Nuage de Pollen', t: 'flore', c: 'x', ac: 85, pp: 15, fx: { conf: 100 } },
+  eclatfloral: { n: 'Éclat Floral', t: 'flore', c: 's', pw: 90, ac: 100, pp: 10 },
+  racinespieges: { n: 'Racines Pièges', t: 'flore', c: 'p', pw: 25, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  epinesdures: { n: 'Épines Dures', t: 'flore', c: 'p', pw: 85, ac: 100, pp: 10, fx: { flinch: 20 } },
+  bainsoleil: { n: 'Bain de Soleil', t: 'flore', c: 'x', ac: 0, pp: 10, tgt: 'self', fx: { heal: 0.5, sunheal: 1 } },
+  // Foudre
+  champmagnetique: { n: 'Champ Magnétique', t: 'foudre', c: 'x', ac: 100, pp: 20, fx: { foe: [['spe', -2]] } },
+  coupvoltaique: { n: 'Coup Voltaïque', t: 'foudre', c: 'p', pw: 75, ac: 100, pp: 15, fx: { st: 'par', ch: 10 } },
+  pluieeclairs: { n: "Pluie d'Éclairs", t: 'foudre', c: 's', pw: 20, ac: 100, pp: 20, fx: { hits: [2, 5], st: 'par', ch: 5 } },
+  surtension: { n: 'Surtension', t: 'foudre', c: 's', pw: 130, ac: 90, pp: 5, fx: { self: [['spa', -2]] } },
+  tonnerresourd: { n: 'Tonnerre Sourd', t: 'foudre', c: 's', pw: 80, ac: 100, pp: 15, fx: { flinch: 10 } },
+  declicvif: { n: 'Déclic Vif', t: 'foudre', c: 'p', pw: 40, ac: 100, pp: 30, pri: 1 },
+  // Roc
+  ventdunes: { n: 'Vent des Dunes', t: 'roc', c: 'x', ac: 0, pp: 5, tgt: 'self', fx: { weather: 'sable' } },
+  eboulis: { n: 'Éboulis', t: 'roc', c: 'p', pw: 60, ac: 95, pp: 15, fx: { flinch: 20 } },
+  lancegemmes: { n: 'Lance-Gemmes', t: 'roc', c: 's', pw: 80, ac: 100, pp: 15, fx: { crit: 1 } },
+  boucliermineral: { n: 'Bouclier Minéral', t: 'roc', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['def', 1], ['spd', 1]] } },
+  pluiemeteores: { n: 'Pluie de Météores', t: 'roc', c: 's', pw: 120, ac: 85, pp: 5 },
+  grelecailloux: { n: 'Grêle de Cailloux', t: 'roc', c: 'p', pw: 25, ac: 90, pp: 20, fx: { hits: [2, 5] } },
+  // Vent
+  courantascendant: { n: 'Courant Ascendant', t: 'vent', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['eva', 1], ['spe', 1]] } },
+  bourrasque: { n: 'Bourrasque', t: 'vent', c: 's', pw: 90, ac: 100, pp: 10, fx: { conf: 20 } },
+  pique: { n: 'Piqué', t: 'vent', c: 'p', pw: 80, ac: 100, pp: 15 },
+  oeilcyclone: { n: 'Œil du Cyclone', t: 'vent', c: 's', pw: 120, ac: 80, pp: 5, fx: { conf: 30 } },
+  plumestranchantes: { n: 'Plumes Tranchantes', t: 'vent', c: 'p', pw: 25, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  sifflementaigu: { n: 'Sifflement Aigu', t: 'vent', c: 'x', ac: 100, pp: 20, fx: { foe: [['acc', -1]] } },
+  // Givre
+  cielgrele: { n: 'Ciel de Grêle', t: 'givre', c: 'x', ac: 0, pp: 5, tgt: 'self', fx: { weather: 'grele' } },
+  lanceglace: { n: 'Lance de Glace', t: 'givre', c: 'p', pw: 85, ac: 100, pp: 10, fx: { st: 'frz', ch: 10 } },
+  eclatscristal: { n: 'Éclats de Cristal', t: 'givre', c: 'p', pw: 25, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  souffleboreal: { n: 'Souffle Boréal', t: 'givre', c: 's', pw: 65, ac: 95, pp: 15, fx: { foe: [['spe', -1]], fch: 30 } },
+  zeroabsolu: { n: 'Zéro Absolu', t: 'givre', c: 's', pw: 130, ac: 85, pp: 5, fx: { st: 'frz', ch: 20 } },
+  voilegivre: { n: 'Voile de Givre', t: 'givre', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['def', 1], ['spd', 1]] } },
+  // Esprit
+  voixinterieure: { n: 'Voix Intérieure', t: 'esprit', c: 's', pw: 70, ac: 100, pp: 15, fx: { conf: 20 } },
+  songeeveille: { n: 'Songe Éveillé', t: 'esprit', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['spa', 1], ['spd', 1]] } },
+  mirage: { n: 'Mirage', t: 'esprit', c: 'x', ac: 0, pp: 10, tgt: 'self', fx: { self: [['eva', 2]] } },
+  lamepsychique: { n: 'Lame Psychique', t: 'esprit', c: 'p', pw: 80, ac: 100, pp: 15, fx: { crit: 1 } },
+  tempetementale: { n: 'Tempête Mentale', t: 'esprit', c: 's', pw: 120, ac: 90, pp: 5, fx: { self: [['spa', -1]] } },
+  pousseementale: { n: 'Poussée Mentale', t: 'esprit', c: 'p', pw: 60, ac: 100, pp: 20, fx: { flinch: 20 } },
+  memoirevive: { n: 'Mémoire Vive', t: 'esprit', c: 'x', ac: 0, pp: 10, tgt: 'self', fx: { heal: 0.5 } },
+  // Ombre
+  brumenoire: { n: 'Brume Noire', t: 'ombre', c: 'x', ac: 100, pp: 20, fx: { foe: [['acc', -1]] } },
+  coupsournois: { n: 'Coup Sournois', t: 'ombre', c: 'p', pw: 40, ac: 100, pp: 30, pri: 1 },
+  mauvaisreve: { n: 'Mauvais Rêve', t: 'ombre', c: 's', pw: 75, ac: 100, pp: 15, fx: { conf: 20 } },
+  serrenocturne: { n: 'Serre Nocturne', t: 'ombre', c: 'p', pw: 85, ac: 100, pp: 10, fx: { crit: 1 } },
+  eclipsetotale: { n: 'Éclipse Totale', t: 'ombre', c: 's', pw: 120, ac: 90, pp: 5, fx: { foe: [['spd', -1]], fch: 20 } },
+  ombresjumelles: { n: 'Ombres Jumelles', t: 'ombre', c: 'p', pw: 35, ac: 100, pp: 20, fx: { hits: [2, 2] } },
+  murmuretrouble: { n: 'Murmure Trouble', t: 'ombre', c: 'x', ac: 90, pp: 15, fx: { conf: 100 } },
+  // Lumière
+  prisme: { n: 'Prisme', t: 'lumiere', c: 's', pw: 25, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  voiledore: { n: 'Voile Doré', t: 'lumiere', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['def', 1], ['spd', 1]] } },
+  lancesolaire: { n: 'Lance Solaire', t: 'lumiere', c: 'p', pw: 100, ac: 95, pp: 10 },
+  lumierevive: { n: 'Lumière Vive', t: 'lumiere', c: 's', pw: 80, ac: 100, pp: 15, fx: { foe: [['acc', -1]], fch: 20 } },
+  halo: { n: 'Halo', t: 'lumiere', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['eva', 1]] } },
+  supernova: { n: 'Supernova', t: 'lumiere', c: 's', pw: 140, ac: 90, pp: 5, fx: { recoil: 0.25 } },
+  // Toxine
+  veninprofond: { n: 'Venin Profond', t: 'toxine', c: 'x', ac: 90, pp: 10, fx: { st: 'tox' } },
+  crocsvenimeux: { n: 'Crocs Venimeux', t: 'toxine', c: 'p', pw: 65, ac: 100, pp: 15, fx: { st: 'tox', ch: 20 } },
+  nuagetoxique: { n: 'Nuage Toxique', t: 'toxine', c: 's', pw: 70, ac: 100, pp: 15, fx: { st: 'psn', ch: 30 } },
+  jetcorrosif: { n: 'Jet Corrosif', t: 'toxine', c: 's', pw: 40, ac: 100, pp: 30, fx: { foe: [['spd', -1]] } },
+  deferlantevenin: { n: 'Déferlante Venimeuse', t: 'toxine', c: 's', pw: 110, ac: 85, pp: 5, fx: { st: 'psn', ch: 30 } },
+  frappevenimeuse: { n: 'Frappe Venimeuse', t: 'toxine', c: 'p', pw: 80, ac: 100, pp: 15, fx: { st: 'psn', ch: 30 } },
+  aiguillestoxiques: { n: 'Aiguilles Toxiques', t: 'toxine', c: 'p', pw: 20, ac: 100, pp: 20, fx: { hits: [2, 5], st: 'psn', ch: 20 } },
+  miasme: { n: 'Miasme Étourdissant', t: 'toxine', c: 'x', ac: 85, pp: 15, fx: { conf: 100 } },
+  mueprotectrice: { n: 'Mue Protectrice', t: 'toxine', c: 'x', ac: 0, pp: 15, tgt: 'self', fx: { self: [['def', 1], ['spd', 1]] } },
+  // Acier
+  lameacier: { n: "Lame d'Acier", t: 'acier', c: 'p', pw: 70, ac: 100, pp: 15, fx: { crit: 1 } },
+  boulet: { n: 'Boulet', t: 'acier', c: 'p', pw: 100, ac: 90, pp: 10 },
+  rouages: { n: 'Rouages', t: 'acier', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['atk', 1], ['spe', 1]] } },
+  eclatmetal: { n: 'Éclat de Métal', t: 'acier', c: 's', pw: 70, ac: 100, pp: 15, fx: { foe: [['spd', -1]], fch: 10 } },
+  marteaupilon: { n: 'Marteau-Pilon', t: 'acier', c: 'p', pw: 120, ac: 90, pp: 5, fx: { recoil: 0.25 } },
+  lamestournoyantes: { n: 'Lames Tournoyantes', t: 'acier', c: 'p', pw: 25, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  // Combat
+  rafalepoings: { n: 'Rafale de Poings', t: 'combat', c: 'p', pw: 20, ac: 100, pp: 20, fx: { hits: [2, 5] } },
+  paumeseche: { n: 'Paume Sèche', t: 'combat', c: 'p', pw: 60, ac: 100, pp: 20, fx: { flinch: 30 } },
+  fauchage: { n: 'Fauchage', t: 'combat', c: 'p', pw: 65, ac: 100, pp: 20, fx: { foe: [['spe', -1]] } },
+  posturesereine: { n: 'Posture Sereine', t: 'combat', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['def', 1], ['spd', 1]] } },
+  crochetmontant: { n: 'Crochet Montant', t: 'combat', c: 'p', pw: 80, ac: 100, pp: 15, fx: { crit: 1 } },
+  colereacree: { n: 'Colère Sacrée', t: 'combat', c: 'p', pw: 120, ac: 100, pp: 5, fx: { self: [['def', -1], ['spd', -1]] } },
+  crideguerre: { n: 'Cri de Guerre', t: 'combat', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['atk', 2]] } },
+  // Dragon
+  ecaillessonores: { n: 'Écailles Sonores', t: 'dragon', c: 's', pw: 80, ac: 100, pp: 15, fx: { conf: 10 } },
+  queuewyverne: { n: 'Queue de Wyverne', t: 'dragon', c: 'p', pw: 90, ac: 100, pp: 10, fx: { flinch: 20 } },
+  souffleancien: { n: 'Souffle Ancien', t: 'dragon', c: 's', pw: 100, ac: 100, pp: 10 },
+  ragewyrm: { n: 'Rage du Wyrm', t: 'dragon', c: 'p', pw: 120, ac: 90, pp: 5, fx: { recoil: 0.25 } },
+  griffesjumelles: { n: 'Griffes Jumelles', t: 'dragon', c: 'p', pw: 40, ac: 100, pp: 20, fx: { hits: [2, 2] } },
+  auradraconique: { n: 'Aura Draconique', t: 'dragon', c: 'x', ac: 0, pp: 20, tgt: 'self', fx: { self: [['atk', 1], ['def', 1]] } },
+  crocwyverne: { n: 'Croc de Wyverne', t: 'dragon', c: 'p', pw: 65, ac: 100, pp: 15, fx: { crit: 1 } },
+  // ---------- Capacités signature (réservées à une lignée) ----------
+  racinemonde: { n: 'Racine-Monde', t: 'flore', c: 'p', pw: 110, ac: 100, pp: 5, sig: 1, fx: { drain: 0.33 } },
+  coeurdecendre: { n: 'Cœur de Cendre', t: 'feu', c: 's', pw: 110, ac: 100, pp: 5, sig: 1, fx: { st: 'brn', ch: 30 } },
+  abyssecourant: { n: 'Courant des Abysses', t: 'eau', c: 's', pw: 110, ac: 100, pp: 5, sig: 1, fx: { foe: [['spd', -1]], fch: 50 } },
+  zenithunite: { n: 'Zénith Uni', t: 'lumiere', c: 's', pw: 130, ac: 100, pp: 5, sig: 1, fx: { self: [['spd', 1]] } },
+  germination: { n: 'Germination', t: 'flore', c: 'p', pw: 130, ac: 100, pp: 5, sig: 1, fx: { drain: 0.5 } },
+  rubanecarlate: { n: 'Ruban Écarlate', t: 'dragon', c: 'p', pw: 120, ac: 100, pp: 5, sig: 1, pri: 0, fx: { crit: 1 } },
 };
 for (const k in MOVES) MOVES[k].id = k;
 const CAT_NAME = { p: 'Physique', s: 'Spéciale', x: 'Statut' };
@@ -565,20 +686,24 @@ const DEX = [];
 const MOVES_BY_TYPE = {};
 for (const id in MOVES) {
   const m = MOVES[id];
-  if (m.t === 'none') continue;
+  if (m.t === 'none' || m.sig || id.charAt(0) === '_') continue;
   (MOVES_BY_TYPE[m.t] = MOVES_BY_TYPE[m.t] || []).push(id);
 }
 function tierOf(pw) { return pw <= 50 ? 1 : pw <= 70 ? 2 : pw <= 90 ? 3 : pw <= 110 ? 4 : 5; }
-function typeAttacks(t, pref) {
+function typeAttacks(t, pref, r) {
   const list = (MOVES_BY_TYPE[t] || []).filter(id => MOVES[id].pw);
   const out = [];
   for (let tier = 1; tier <= 5; tier++) {
     const c = list.filter(id => tierOf(MOVES[id].pw) === tier);
     if (!c.length) continue;
-    out.push(c.find(id => MOVES[id].c === pref) || c[0]);
+    const good = c.filter(id => MOVES[id].c === pref);
+    const pool = good.length ? good : c;
+    out.push(r ? pool[Math.floor(r() * pool.length)] : pool[0]);
   }
   return out;
 }
+// Capacités signature : lignée -> [niveau, capacité]
+const SIGNATURE = { feuillon: [40, 'racinemonde'], brasille: [40, 'coeurdecendre'], clapotin: [40, 'abyssecourant'], auberis: [1, 'zenithunite'], nocturnis: [1, 'germination'], umbrazar: [1, 'rubanecarlate'] };
 function typeStatus(t) { return (MOVES_BY_TYPE[t] || []).filter(id => MOVES[id].c === 'x' && !(MOVES[id].fx && MOVES[id].fx.heal)); }
 function typeHeal(t) { return (MOVES_BY_TYPE[t] || []).filter(id => MOVES[id].fx && MOVES[id].fx.heal); }
 const LEARN_CACHE = {};
@@ -588,8 +713,8 @@ function learnset(sp) {
   const r = rng(hashStr(s.line + ':moves'));
   const [t1, t2] = s.types;
   const pref = (s.role === 'phys' || s.role === 'tank' || (s.role === 'bal' && r() < 0.5) || (s.role === 'fast' && r() < 0.6)) ? 'p' : 's';
-  const A1 = typeAttacks(t1, pref);
-  const A2 = t2 ? typeAttacks(t2, pref) : [];
+  const A1 = typeAttacks(t1, pref, r);
+  const A2 = t2 ? typeAttacks(t2, pref, r) : [];
   const S1 = typeStatus(t1), S2 = t2 ? typeStatus(t2) : [];
   const H = [...typeHeal(t1), ...(t2 ? typeHeal(t2) : [])];
   const ls = [];
@@ -609,6 +734,11 @@ function learnset(sp) {
   add(42, A1[3]);
   add(48, A2[3] || 'assautfurieux');
   add(55, A1[4] || (t1 === 'normal' ? null : 'frappetotale'));
+  // capacités de soutien variées : une capacité de statut supplémentaire tirée du type
+  const extra = [...S1, ...S2].filter(id => !ls.some(e => e[1] === id));
+  if (extra.length) add(34, extra[Math.floor(r() * extra.length)]);
+  const sg = SIGNATURE[s.line];
+  if (sg && (!s.next || s.stage === 'L' || s.stage === 'M')) add(sg[0], sg[1]);
   ls.sort((a, b) => a[0] - b[0]);
   return (LEARN_CACHE[sp] = ls);
 }
@@ -621,19 +751,81 @@ function movesLearnedAt(sp, lvl) { return learnset(sp).filter(e => e[0] === lvl)
 // ---------- Créatures individuelles ----------
 const LVL_CAP = 999;
 function xpAt(sp, l) { const f = SP[sp].slow ? 1.25 : 1; if (l <= 1) return 0; if (l <= 100) return Math.floor(f * l * l * l); const k = l - 100; return Math.floor(f * (1e6 + 9000 * k + 40 * k * k)); }
+// ---------- Natures (bonus +10 % / malus -10 %) ----------
+const NATURES = [
+  ['Fougueux', 'atk', 'def'], ['Bagarreur', 'atk', 'spa'], ['Téméraire', 'atk', 'spe'], ['Bourru', 'atk', 'spd'],
+  ['Robuste', 'def', 'atk'], ['Placide', 'def', 'spe'], ['Prévoyant', 'def', 'spa'], ['Têtu', 'def', 'spd'],
+  ['Rêveur', 'spa', 'atk'], ['Studieux', 'spa', 'def'], ['Songeur', 'spa', 'spe'], ['Rusé', 'spa', 'spd'],
+  ['Serein', 'spd', 'atk'], ['Tendre', 'spd', 'def'], ['Patient', 'spd', 'spe'], ['Pensif', 'spd', 'spa'],
+  ['Vif', 'spe', 'atk'], ['Espiègle', 'spe', 'def'], ['Impulsif', 'spe', 'spa'], ['Farouche', 'spe', 'spd'],
+  ['Équilibré', null, null], ['Paisible', null, null], ['Curieux', null, null], ['Fidèle', null, null], ['Nonchalant', null, null],
+];
+function natureOf(m) {
+  if (m.nat == null) { let h = 7; for (const k of STATK) h = (h * 31 + (m.iv ? m.iv[k] : 0)) >>> 0; h = (h * 31 + hashStr(m.sp)) >>> 0; m.nat = h % NATURES.length; }
+  return NATURES[m.nat];
+}
+// ---------- Points d'entraînement (PE) : gagnés en battant des créatures ----------
+const PE_MAX = 252, PE_TOTAL = 510;
+function peTotal(m) { return m.ev ? STATK.reduce((a, k) => a + (m.ev[k] || 0), 0) : 0; }
 function calcStats(m) {
-  const s = SP[m.sp], L = m.lvl, st = {};
+  const s = SP[m.sp], L = m.lvl, st = {}, nat = natureOf(m);
   for (const k of STATK) {
-    const b = s.base[k], iv = m.iv[k];
-    st[k] = k === 'hp' ? Math.floor((2 * b + iv) * L / 100) + L + 10 : Math.floor((2 * b + iv) * L / 100) + 5;
+    const b = s.base[k], iv = m.iv[k], ev = m.ev ? Math.floor((m.ev[k] || 0) / 4) : 0;
+    st[k] = k === 'hp' ? Math.floor((2 * b + iv + ev) * L / 100) + L + 10 : Math.floor((2 * b + iv + ev) * L / 100) + 5;
+    if (k !== 'hp' && nat[1] !== nat[2]) { if (nat[1] === k) st[k] = Math.floor(st[k] * 1.1); else if (nat[2] === k) st[k] = Math.floor(st[k] * 0.9); }
   }
   return st;
 }
-function maxHp(m) { return calcStats(m).hp; }
+// ---------- Talents : une capacité passive par lignée ----------
+const TALENTS = {
+  dernierelan: { n: 'Dernier Élan', d: 'Les attaques de son type principal font 50 % de dégâts en plus quand il lui reste un tiers de ses PV ou moins.' },
+  polyvalent: { n: 'Polyvalent', d: 'Le bonus des attaques de son propre type passe de 50 % à 100 %.' },
+  ecorce: { n: 'Écorce', d: 'Les attaques super efficaces lui font un quart de dégâts en moins.' },
+  carapace: { n: 'Carapace', d: 'Ne subit jamais de coup critique.' },
+  oeilvif: { n: 'Œil Vif', d: 'Double ses chances de coup critique.' },
+  colere: { n: 'Colère', d: "Son Attaque augmente de 50 % quand il souffre d'un problème de statut, et la brûlure ne l'affaiblit pas." },
+  ancrage: { n: 'Ancrage', d: "S'il a tous ses PV, il résiste à un coup qui devrait le mettre K.O. et garde 1 PV." },
+  veilleur: { n: 'Veilleur', d: 'Ne peut pas être endormi.' },
+  tempo: { n: 'Tempo', d: 'Ne peut pas être confus.' },
+  purete: { n: 'Pureté', d: 'Ne peut pas être empoisonné.' },
+  regardglacant: { n: 'Regard Glaçant', d: "Baisse l'Attaque de l'adversaire en entrant au combat." },
+  sevelente: { n: 'Sève Lente', d: 'Récupère un seizième de ses PV à la fin de chaque tour.' },
+  epines: { n: 'Épines', d: "Une créature qui le frappe avec une attaque physique perd un huitième de ses PV." },
+  peaustatique: { n: 'Peau Statique', d: 'Une créature qui le frappe avec une attaque physique a 30 % de chances d\'être paralysée.' },
+  conducteur: { n: 'Conducteur', d: 'Absorbe les attaques Foudre : elles le soignent au lieu de le blesser.' },
+  coeurignifuge: { n: 'Cœur Ignifuge', d: 'Absorbe les attaques Feu : elles le soignent au lieu de le blesser.' },
+  courantporteur: { n: 'Courant Porteur', d: 'Sa Vitesse double sous la pluie.' },
+  soifdesoleil: { n: 'Soif de Soleil', d: 'Sa Vitesse double sous le soleil.' },
+  soleilinterieur: { n: 'Soleil Intérieur', d: 'Fait briller le soleil en entrant au combat.' },
+  appelnuees: { n: 'Appel des Nuées', d: 'Fait tomber la pluie en entrant au combat.' },
+  tourbillonsable: { n: 'Tourbillon de Sable', d: 'Lève une tempête de sable en entrant au combat.' },
+  soufflepolaire: { n: 'Souffle Polaire', d: 'Fait tomber la grêle en entrant au combat.' },
+};
+const TALENT_POOL = {
+  normal: ['colere', 'polyvalent', 'tempo'], feu: ['dernierelan', 'coeurignifuge', 'soleilinterieur'], eau: ['dernierelan', 'courantporteur', 'appelnuees'],
+  flore: ['dernierelan', 'soifdesoleil', 'sevelente'], foudre: ['conducteur', 'peaustatique'], roc: ['tourbillonsable', 'ecorce', 'carapace'],
+  vent: ['oeilvif', 'tempo'], givre: ['soufflepolaire', 'carapace'], esprit: ['tempo', 'veilleur'], ombre: ['regardglacant', 'oeilvif'],
+  lumiere: ['veilleur', 'ecorce'], toxine: ['purete', 'epines'], acier: ['carapace', 'ancrage'], combat: ['colere', 'tempo'], dragon: ['polyvalent', 'regardglacant'],
+};
+const WEATHER_TALENTS = new Set(['soleilinterieur', 'appelnuees', 'tourbillonsable', 'soufflepolaire']);
+function talentOf(m) {
+  const s = SP[typeof m === 'string' ? m : m.sp];
+  if (s.talent) return s.talent;
+  const r = rng(hashStr((s.line || s.id) + ':talent'));
+  const final = !s.next || ['L', 'M', 'P'].includes(s.stage);
+  let pool = [...(TALENT_POOL[s.types[0]] || []), ...(TALENT_POOL[s.types[1]] || []), 'ecorce', 'ancrage', 'sevelente', 'oeilvif'];
+  if (!final) pool = pool.filter(t => !WEATHER_TALENTS.has(t));
+  s.talent = pool[Math.floor(r() * pool.length)];
+  return s.talent;
+}
+// ---------- Amitié ----------
+function amiOf(m) { if (m.ami == null) m.ami = 70; return m.ami; }
+function addAmi(m, n) { amiOf(m); if (n > 0 && m.item === 'clochedouce') n *= 2; m.ami = Math.max(0, Math.min(255, m.ami + n)); }
+function maxHp(m) { return calcStats(m).hp * (m._giant > 0 ? 2 : 1); }
 function makeMon(sp, lvl, opt = {}) {
   const iv = {};
   for (const k of STATK) iv[k] = opt.goodIv ? rnd(16, 31) : rnd(0, 31);
-  const m = { sp, lvl, xp: xpAt(sp, lvl), iv, moves: [], status: null, shiny: opt.shiny != null ? opt.shiny : Math.random() < 1 / 512 };
+  const m = { sp, lvl, xp: xpAt(sp, lvl), iv, moves: [], status: null, shiny: opt.shiny != null ? opt.shiny : Math.random() < 1 / 512, nat: opt.nat != null ? opt.nat : rnd(0, NATURES.length - 1), ev: {}, ami: 70 };
   m.moves = defaultMoves(sp, lvl).map(id => ({ id, pp: MOVES[id].pp }));
   m.hp = maxHp(m);
   return m;
@@ -648,26 +840,46 @@ function healMon(m) { m.hp = maxHp(m); m.status = null; m.slp = 0; m.moves.forEa
 // ---------- Objets ----------
 const ITEMS = {
   sphere: { n: 'Sphère', p: 200, k: 'ball', m: 1, d: 'Une sphère pour capturer une créature sauvage.' },
-  supersphere: { n: 'Super Sphère', p: 600, k: 'ball', m: 1.5, d: 'Capture mieux qu\'une Sphère.' },
-  hypersphere: { n: 'Hyper Sphère', p: 1200, k: 'ball', m: 2, d: 'Une sphère très efficace.' },
+  supersphere: { n: 'Sphère Ambre', p: 600, k: 'ball', m: 1.5, d: 'Capture mieux qu\'une Sphère.' },
+  hypersphere: { n: 'Sphère Prisme', p: 1200, k: 'ball', m: 2, d: 'Une sphère très efficace.' },
   spherenuit: { n: 'Sphère Nuit', p: 1000, k: 'ball', m: 'night', d: 'Très efficace la nuit et dans les grottes.' },
   baume: { n: 'Baume', p: 300, k: 'heal', hp: 20, d: 'Rend 20 PV.' },
   superbaume: { n: 'Super Baume', p: 700, k: 'heal', hp: 60, d: 'Rend 60 PV.' },
   hyperbaume: { n: 'Hyper Baume', p: 1200, k: 'heal', hp: 150, d: 'Rend 150 PV.' },
   maxibaume: { n: 'Maxi Baume', p: 2500, k: 'heal', hp: 9999, d: 'Rend tous les PV.' },
-  antidote: { n: 'Antidote', p: 100, k: 'cure', st: ['psn'], d: 'Soigne le poison.' },
-  antipara: { n: 'Anti-Para', p: 200, k: 'cure', st: ['par'], d: 'Soigne la paralysie.' },
-  reveil: { n: 'Réveil', p: 250, k: 'cure', st: ['slp'], d: 'Réveille une créature endormie.' },
-  antibrule: { n: 'Anti-Brûle', p: 250, k: 'cure', st: ['brn'], d: 'Soigne une brûlure.' },
-  antigel: { n: 'Antigel', p: 250, k: 'cure', st: ['frz'], d: 'Dégèle une créature.' },
-  totalsoin: { n: 'Total Soin', p: 600, k: 'cure', st: ['psn', 'par', 'slp', 'brn', 'frz'], d: 'Soigne tous les problèmes de statut.' },
-  rappel: { n: 'Rappel', p: 1500, k: 'revive', d: 'Ranime une créature K.O. avec la moitié de ses PV.' },
+  antidote: { n: 'Purgeline', p: 100, k: 'cure', st: ['psn', 'tox'], d: 'Soigne le poison, même grave.' },
+  antipara: { n: 'Délieur', p: 200, k: 'cure', st: ['par'], d: 'Soigne la paralysie.' },
+  reveil: { n: "Sel d'Éveil", p: 250, k: 'cure', st: ['slp'], d: 'Réveille une créature endormie.' },
+  antibrule: { n: 'Gel Apaisant', p: 250, k: 'cure', st: ['brn'], d: 'Soigne une brûlure.' },
+  antigel: { n: 'Chaufferette', p: 250, k: 'cure', st: ['frz'], d: 'Dégèle une créature.' },
+  totalsoin: { n: 'Panacée', p: 600, k: 'cure', st: ['psn', 'tox', 'par', 'slp', 'brn', 'frz'], d: 'Soigne tous les problèmes de statut.' },
+  rappel: { n: 'Souffle de Vie', p: 1500, k: 'revive', d: 'Ranime une créature K.O. avec la moitié de ses PV.' },
   ether: { n: 'Éther', p: 1200, k: 'pp', d: 'Rend 10 PP à chaque capacité.' },
-  repousse: { n: 'Repousse', p: 350, k: 'repel', steps: 100, d: 'Éloigne les créatures faibles pendant 100 pas.' },
-  superrepousse: { n: 'Super Repousse', p: 500, k: 'repel', steps: 200, d: 'Éloigne les créatures faibles pendant 200 pas.' },
+  repousse: { n: 'Encens', p: 350, k: 'repel', steps: 100, d: 'Éloigne les créatures faibles pendant 100 pas.' },
+  superrepousse: { n: 'Grand Encens', p: 500, k: 'repel', steps: 200, d: 'Éloigne les créatures faibles pendant 200 pas.' },
   bonbon: { n: 'Bonbon Éveil', p: 0, k: 'candy', d: 'Fait monter une créature d\'un niveau.' },
   bonbonmax: { n: 'Bonbon Stellaire', p: 0, k: 'candy', lv: 10, d: 'Fait monter une créature de dix niveaux.' },
 };
+// Objets à faire tenir (k: 'held')
+Object.assign(ITEMS, {
+  baiesoin: { n: 'Baie Sève', p: 400, k: 'held', d: 'À tenir. Rend un quart des PV une fois, quand il en reste la moitié ou moins.' },
+  baieclarte: { n: 'Baie Clarté', p: 400, k: 'held', d: 'À tenir. Soigne une fois un problème de statut ou la confusion.' },
+  amulettevitale: { n: 'Amulette Vitale', p: 4000, k: 'held', d: 'À tenir. Rend un seizième des PV à chaque fin de tour.' },
+  bandeauvigueur: { n: 'Bandeau Vigueur', p: 3000, k: 'held', d: 'À tenir. Les attaques physiques font 30 % de dégâts en plus.' },
+  lentillemystique: { n: 'Lentille Mystique', p: 3000, k: 'held', d: 'À tenir. Les attaques spéciales font 30 % de dégâts en plus.' },
+  echarpevive: { n: 'Écharpe Vive', p: 3000, k: 'held', d: 'À tenir. La Vitesse augmente de 50 %.' },
+  ceintureancrage: { n: "Ceinture d'Ancrage", p: 2500, k: 'held', d: 'À tenir. Avec tous ses PV, résiste une fois à un coup fatal avec 1 PV.' },
+  talismansavant: { n: 'Talisman Savant', p: 5000, k: 'held', d: "À tenir. Gagne 50 % d'expérience en plus." },
+  clochedouce: { n: 'Clochette Douce', p: 2000, k: 'held', d: "À tenir. L'amitié grandit deux fois plus vite." },
+});
+TYPES.forEach(t => { ITEMS['cristal_' + t] = { n: 'Cristal ' + TN[t], p: 2000, k: 'held', ct: t, d: `À tenir. Les attaques ${TN[t]} font 20 % de dégâts en plus.` }; });
+// Pierres d'Éveil (k: 'stone') : font évoluer une créature dont l'évolution partage le type de la pierre
+const STONE_NAMES = { feu: 'Pierre Braise', eau: 'Pierre Marée', flore: 'Pierre Sève', foudre: 'Pierre Orage', givre: 'Pierre Givre', lumiere: 'Pierre Aube', ombre: 'Pierre Crépuscule', roc: 'Pierre Tellure', vent: 'Pierre Zéphyr', esprit: 'Pierre Songe', toxine: 'Pierre Miasme', acier: 'Pierre Forge', combat: 'Pierre Ardeur', dragon: 'Pierre Wyverne', normal: 'Pierre Lune Pâle' };
+TYPES.forEach(t => { ITEMS['pierre_' + t] = { n: STONE_NAMES[t], p: 3000, k: 'stone', st: t, d: `Fait évoluer tout de suite une créature dont la forme suivante est de type ${TN[t]}, si elle est à dix niveaux de son évolution ou moins.` }; });
+// Parchemins (k: 'tm') : apprennent une capacité à une créature du bon type (ou n'importe laquelle pour le type Normal)
+const PARCHEMINS = ['coupcalcule', 'rafalecoups', 'paschasse', 'poingbraise', 'zenithardent', 'geyser', 'appelnuees', 'eclatfloral', 'bainsoleil', 'coupvoltaique', 'champmagnetique', 'lancegemmes', 'ventdunes', 'pique', 'bourrasque', 'lanceglace', 'cielgrele', 'voixinterieure', 'mirage', 'serrenocturne', 'coupsournois', 'lancesolaire', 'veninprofond', 'nuagetoxique', 'lameacier', 'rouages', 'crochetmontant', 'crideguerre', 'souffleancien', 'auradraconique'];
+PARCHEMINS.forEach(mv => { const M = MOVES[mv]; ITEMS['parch_' + mv] = { n: 'Parchemin ' + M.n, p: 1500 + (M.pw || 60) * 20, k: 'tm', mv, d: `Apprend ${M.n} (${TN[M.t]}). Réutilisable. Pour une créature de type ${TN[M.t]}${M.t === 'normal' ? ', ou de n\'importe quel type' : ''}.` }; });
+function canLearnParch(m, mv) { const t = MOVES[mv].t; return t === 'normal' || SP[m.sp].types.includes(t); }
 const ITEM_ORDER = Object.keys(ITEMS);
 const SHOP_TIERS = [
   [0, ['sphere', 'baume', 'antidote', 'antipara', 'repousse']],
@@ -677,6 +889,13 @@ const SHOP_TIERS = [
   [4, ['hyperbaume', 'superrepousse']],
   [5, ['hypersphere']],
   [8, ['maxibaume', 'ether', 'spherenuit']],
+  [1, ['baiesoin', 'baieclarte']],
+  [2, ['clochedouce', 'parch_coupcalcule', 'parch_paschasse', 'parch_rafalecoups']],
+  [3, ['ceintureancrage', 'pierre_feu', 'pierre_eau', 'pierre_flore', 'pierre_foudre', 'parch_poingbraise', 'parch_geyser', 'parch_eclatfloral', 'parch_coupvoltaique']],
+  [4, ['bandeauvigueur', 'lentillemystique', 'echarpevive', 'pierre_givre', 'pierre_roc', 'pierre_vent', 'parch_lancegemmes', 'parch_pique', 'parch_lanceglace', 'parch_voixinterieure', 'parch_lameacier', 'parch_crochetmontant']],
+  [6, ['amulettevitale', 'talismansavant', 'pierre_lumiere', 'pierre_ombre', 'pierre_esprit', 'pierre_toxine', 'pierre_acier', 'pierre_combat', 'parch_bourrasque', 'parch_serrenocturne', 'parch_lancesolaire', 'parch_nuagetoxique', 'parch_bainsoleil', 'parch_champmagnetique', 'parch_rouages', 'parch_mirage']],
+  [8, ['pierre_dragon', 'pierre_normal', 'parch_zenithardent', 'parch_appelnuees', 'parch_ventdunes', 'parch_cielgrele', 'parch_coupsournois', 'parch_veninprofond', 'parch_crideguerre', 'parch_souffleancien', 'parch_auradraconique']],
+  [8, TYPES.map(t => 'cristal_' + t)],
 ];
 const KEY_ITEMS = {
   chrono: { n: 'Chronoportail', d: 'Un éclat de la Faille du Temps. Permet de voyager vers n\'importe quelle époque ou monde déjà ouvert (menu Voyager).' },
@@ -689,7 +908,7 @@ const KEY_ITEMS = {
   couronne: { n: 'Couronne Colossale', d: "Forgée par le premier dresseur. Une fois par combat, une créature devient colossale pendant trois tours." },
 };
 TYPES.forEach(t => { KEY_ITEMS['eclat_' + t] = { n: 'Éclat ' + TN[t], d: `Un cristal qui renferme la force du type ${TN[t]}. Il réagit au Bracelet d'Éclat.` }; });
-const STATUS_NAME = { psn: 'PSN', par: 'PAR', slp: 'SOM', brn: 'BRÛ', frz: 'GEL' };
-const STATUS_COLOR = { psn: '#a35cc6', par: '#d4a920', slp: '#8a8f9a', brn: '#e06a30', frz: '#5fb8d8' };
+const STATUS_NAME = { psn: 'PSN', tox: 'PSN+', par: 'PAR', slp: 'SOM', brn: 'BRÛ', frz: 'GEL' };
+const STATUS_COLOR = { psn: '#a35cc6', tox: '#7a2fa0', par: '#d4a920', slp: '#8a8f9a', brn: '#e06a30', frz: '#5fb8d8' };
 
 function fmtMoney(n) { return n.toLocaleString('fr-FR').replace(/ | /g, ' ') + ' écus'; }

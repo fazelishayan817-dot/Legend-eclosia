@@ -3,9 +3,33 @@
    AWAKENING — combats
    ============================================================ */
 let B = null;
-const STG_NAME = { atk: "L'Attaque", def: 'La Défense', spa: "L'Attaque Spéciale", spd: 'La Défense Spéciale', spe: 'La Vitesse' };
+const STG_NAME = { atk: "L'Attaque", def: 'La Défense', spa: "L'Attaque Spéciale", spd: 'La Défense Spéciale', spe: 'La Vitesse', acc: 'La Précision', eva: "L'Esquive" };
 function stageMul(s) { return s >= 0 ? (2 + s) / 2 : 2 / (2 - s); }
-function newStages() { return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }; }
+function accMul(s) { return s >= 0 ? (3 + s) / 3 : 3 / (3 - s); }
+function newStages() { return { atk: 0, def: 0, spa: 0, spd: 0, spe: 0, acc: 0, eva: 0 }; }
+/* ---------- Météo ---------- */
+const WEATHER = {
+  soleil: { n: 'Soleil', start: 'Le soleil brille intensément !', go: 'Le soleil continue de briller.', end: 'Le soleil redevient normal.' },
+  pluie: { n: 'Pluie', start: 'Il commence à pleuvoir !', go: 'La pluie continue de tomber.', end: "La pluie s'arrête." },
+  sable: { n: 'Tempête de sable', start: 'Une tempête de sable se lève !', go: 'La tempête de sable fait rage.', end: 'La tempête de sable se calme.' },
+  grele: { n: 'Grêle', start: 'Il commence à grêler !', go: 'La grêle continue de tomber.', end: "La grêle s'arrête." },
+};
+function wx() { return B && B.weather ? B.weather.k : null; }
+function renderWeather() { if (!B || !B.ui) return; if (!B.ui.wx) B.ui.wx = el('hud wx', 6, 36, 70, 10); const w = wx(); B.ui.wx.hidden = !w; if (w) B.ui.wx.innerHTML = `<small>${WEATHER[w].n}</small>`; }
+async function setWeather(k, turns = 5) {
+  if (wx() === k) { await bsay('Mais rien ne change.', 900); return; }
+  B.weather = { k, n: turns }; renderWeather(); sfx('stat');
+  await bsay(WEATHER[k].start, 1100);
+}
+const tal = m => (m ? talentOf(m) : null);
+const held = m => (m && m.item && ITEMS[m.item] ? m.item : null);
+function consumeHeld(m) { const it = m.item; delete m.item; return ITEMS[it] ? ITEMS[it].n : ''; }
+async function onEntry(side) {
+  const m = side === 'p' ? pm() : fm(); if (!m) return;
+  const t = tal(m), wt = { soleilinterieur: 'soleil', appelnuees: 'pluie', tourbillonsable: 'sable', soufflepolaire: 'grele' }[t];
+  if (wt && wx() !== wt) { await bsay(`${TALENTS[t].n} de ${nm(side)} !`, 900); B.weather = { k: wt, n: 5 }; renderWeather(); await bsay(WEATHER[wt].start, 1000); }
+  if (t === 'regardglacant') { await bsay(`Le Regard Glaçant de ${nm(side)} intimide l'adversaire !`, 900); await applyStages(side === 'p' ? 'f' : 'p', [['atk', -1]]); }
+}
 function tween(ms, fn) {
   return new Promise(res => {
     const t0 = performance.now();
@@ -34,9 +58,9 @@ function renderHud(side, hpv) {
   const box = side === 'me' ? B.ui.me : B.ui.foe;
   if (!m) { box.hidden = true; return; }
   box.hidden = false;
-  const st = calcStats(m);
+  const st = { hp: maxHp(m) };
   const hp = hpv != null ? hpv : m.hp;
-  const f = Math.max(0, hp / st.hp);
+  const f = Math.max(0, Math.min(1, hp / st.hp));
   const caught = side === 'foe' && B.kind === 'wild' && G.caught[m.sp] ? '<i class="ct"></i>' : '';
   box.innerHTML = `<div class="hn"><span>${caught}${esc(monName(m))}</span><span class="lv">N.${m.lvl}</span></div>
     <div class="hpl"><b>PV</b><div class="bar"><i style="width:${f * 100}%;background:${hpColor(f)}"></i></div></div>
@@ -128,8 +152,9 @@ async function animSend(side) {
 // ---------- Combat ----------
 async function runBattle(opts) {
   const lead = G.party.findIndex(m => m.hp > 0);
-  B = Object.assign({ fi: 0, pi: lead, ps: newStages(), fs: newStages(), part: new Set([lead]), runs: 0, leveled: new Set(), spr: { f: { x: 0, y: 0, a: 1, vis: false, flash: 0, scale: 1 }, p: { x: 0, y: 0, a: 1, vis: false, flash: 0, scale: 1 } }, ball: null, sparkle: 0, screenFlash: 0, flinch: {}, tod: timeOfDay(), reg: RT.map ? RT.map.reg : 'solvene' }, opts);
+  B = Object.assign({ fi: 0, pi: lead, ps: newStages(), fs: newStages(), part: new Set([lead]), runs: 0, leveled: new Set(), spr: { f: { x: 0, y: 0, a: 1, vis: false, flash: 0, scale: 1 }, p: { x: 0, y: 0, a: 1, vis: false, flash: 0, scale: 1 } }, ball: null, sparkle: 0, screenFlash: 0, flinch: {}, conf: { p: 0, f: 0 }, weather: null, tod: timeOfDay(), reg: RT.map ? RT.map.reg : 'solvene' }, opts);
   if (!B.env) B.env = 'grass';
+  if (!B.weather) { const v = typeof H3D !== 'undefined' && H3D.mode && !H3D.failed ? H3D.weather : null; if (v === 'pluie') B.weather = { k: 'pluie', n: Infinity }; else if (v === 'neige') B.weather = { k: 'grele', n: Infinity }; }
   RT.mode = 'battle';
   B.ui = { foe: el('hud foe', 6, 6, 108, 28), me: el('hud me', 128, 75, 108, 36), text: el('btext', 0, 112, 240, 48) };
   B.ui.foe.hidden = true; B.ui.me.hidden = true;
@@ -169,11 +194,14 @@ async function battleMain() {
   await animSend('p');
   await bsay(`Vas-y, ${monName(pm())} !`, 900);
   renderHud('me');
+  if (wx()) { renderWeather(); await bsay(WEATHER[wx()].go, 1000); }
+  await onEntry('p'); await onEntry('f');
   while (true) {
     B.flinch = {};
     await foePower();
     const act = await chooseAction();
     let fMove = aiMove();
+    if (act.t !== 'move') { B.bloomPending = false; B.giantPending = false; }
     if (act.t === 'run') {
       if (B.kind !== 'wild') { await bsay('Impossible de fuir un combat de dresseur !'); continue; }
       B.runs++;
@@ -224,8 +252,15 @@ async function battleMain() {
 }
 function trName() { const t = B.trainer; if (!t) return ''; const c = TCLS[t.cls]; const cn = t.cls === 'rival' || t.cls === 'leader' ? '' : c.n; return (cn ? cn + ' ' : '') + fmt(t.name); }
 function effStat(m, stg, k) {
-  const v = calcStats(m)[k] * stageMul(stg[k]) * (m._bloom ? 1.3 : 1);
-  return k === 'spe' && m.status === 'par' ? v * 0.5 : v;
+  let v = calcStats(m)[k] * stageMul(stg[k]) * (m._bloom ? 1.3 : 1);
+  if (k === 'atk' && tal(m) === 'colere' && m.status) v *= 1.5;
+  if (k === 'spe') {
+    if (held(m) === 'echarpevive') v *= 1.5;
+    if ((tal(m) === 'courantporteur' && wx() === 'pluie') || (tal(m) === 'soifdesoleil' && wx() === 'soleil')) v *= 2;
+    if (m.status === 'par') v *= 0.5;
+  }
+  if (k === 'spd' && wx() === 'sable' && SP[m.sp].types.includes('roc')) v *= 1.5;
+  return v;
 }
 async function chooseAction() {
   let last = B.lastAct || 0;
@@ -295,7 +330,8 @@ function aiMove() {
   const opts = f.moves.filter(mv => mv.pp > 0);
   if (!opts.length) return 'lutte';
   if (B.kind === 'wild' && !B.legend) return pick(Math.random, opts).id;
-  const smart = B.trainer && (B.trainer.cls === 'leader' || B.trainer.cls === 'elite' || B.trainer.cls === 'champion' || B.trainer.cls === 'ancien' || B.trainer.cls === 'boss' || B.legend) ? 0.9 : 0.65;
+  let smart = B.trainer && (B.trainer.cls === 'leader' || B.trainer.cls === 'elite' || B.trainer.cls === 'champion' || B.trainer.cls === 'ancien' || B.trainer.cls === 'boss' || B.legend) ? 0.9 : 0.65;
+  if (G.opts && G.opts.expertAI && B.kind === 'trainer') smart = 1;
   if (Math.random() > smart) return pick(Math.random, opts).id;
   const fst = calcStats(f);
   let best = null, bs = -1;
@@ -305,6 +341,8 @@ function aiMove() {
     if (M.c === 'x') {
       const fx = M.fx || {};
       if (fx.heal) s = f.hp < fst.hp * 0.45 ? 140 : 0;
+      else if (fx.weather) s = wx() === fx.weather ? 0 : 30;
+      else if (fx.conf) s = B.conf.p > 0 ? 0 : 40;
       else if (fx.st) s = p.status ? 0 : 45;
       else if (fx.self) s = fx.self.some(([k, v]) => v > 0 && B.fs[k] < 2) ? 35 : 0;
       else if (fx.foe) s = fx.foe.some(([k]) => B.ps[k] > -2) ? 25 : 0;
@@ -312,7 +350,9 @@ function aiMove() {
       const eff = typeEff(M.t, SP[p.sp].types);
       const stab = SP[f.sp].types.includes(M.t) ? 1.5 : 1;
       const a = M.c === 'p' ? fst.atk : fst.spa;
-      s = M.pw * eff * stab * (M.ac ? M.ac / 100 : 1) * a / 100;
+      const hitsN = M.fx && M.fx.hits ? (M.fx.hits[0] + M.fx.hits[1]) / 2 : 1;
+      const absorbed = (tal(p) === 'conducteur' && M.t === 'foudre') || (tal(p) === 'coeurignifuge' && M.t === 'feu');
+      s = absorbed ? 0 : M.pw * hitsN * eff * stab * (M.ac ? M.ac / 100 : 1) * a / 100;
     }
     s *= 0.9 + Math.random() * 0.2;
     if (s > bs) { bs = s; best = mv.id; }
@@ -334,18 +374,59 @@ function canStatus(m, st) {
   const t = SP[m.sp].types;
   if (m.status) return false;
   if (st === 'brn' && t.includes('feu')) return false;
-  if (st === 'psn' && (t.includes('toxine') || t.includes('acier'))) return false;
+  if ((st === 'psn' || st === 'tox') && (t.includes('toxine') || t.includes('acier') || tal(m) === 'purete')) return false;
+  if (st === 'slp' && tal(m) === 'veilleur') return false;
+  if (st === 'frz' && wx() === 'soleil') return false;
   if (st === 'par' && t.includes('foudre')) return false;
   if (st === 'frz' && t.includes('givre')) return false;
   return true;
 }
-const ST_MSG = { brn: 'est brûlé !', psn: 'est empoisonné !', par: "est paralysé ! Il aura du mal à attaquer.", slp: "s'endort !", frz: 'est gelé !' };
+const ST_MSG = { brn: 'est brûlé !', psn: 'est empoisonné !', tox: 'est gravement empoisonné !', par: "est paralysé ! Il aura du mal à attaquer.", slp: "s'endort !", frz: 'est gelé !' };
 async function inflict(side, st) {
   const m = side === 'p' ? pm() : fm();
-  m.status = st; if (st === 'slp') m.slp = rnd(1, 3);
+  m.status = st; if (st === 'slp') m.slp = rnd(1, 3); if (st === 'tox') m.toxN = 1;
   sfx('status');
   renderHud(side === 'p' ? 'me' : 'foe');
   await bsay(`${side === 'p' ? nm('p') : nm('f')} ${ST_MSG[st]}`);
+  if (held(m) === 'baieclarte') { const n = consumeHeld(m); m.status = null; m.slp = 0; renderHud(side === 'p' ? 'me' : 'foe'); await bsay(`${nm(side)} mange sa ${n} et se soigne !`, 1000); }
+}
+async function confuse(side) {
+  const m = side === 'p' ? pm() : fm();
+  if (!m || m.hp <= 0) return;
+  if (B.conf[side] > 0) { await bsay(`${nm(side)} est déjà confus.`, 900); return; }
+  if (tal(m) === 'tempo') { await bsay(`Tempo empêche ${nm(side)} d'être confus !`, 900); return; }
+  B.conf[side] = rnd(2, 5); sfx('status');
+  await bsay(`${nm(side)} devient confus !`, 1000);
+  if (held(m) === 'baieclarte') { const n = consumeHeld(m); B.conf[side] = 0; await bsay(`${nm(side)} mange sa ${n} et retrouve ses esprits !`, 1000); }
+}
+function calcDamage(user, tgt, M, side, crit) {
+  const us = side === 'p' ? B.ps : B.fs, ts = side === 'p' ? B.fs : B.ps;
+  const phys = M.c === 'p';
+  let A = effStat(user, us, phys ? 'atk' : 'spa'), D = effStat(tgt, ts, phys ? 'def' : 'spd');
+  if (crit) { if (us[phys ? 'atk' : 'spa'] < 0) A = calcStats(user)[phys ? 'atk' : 'spa']; if (ts[phys ? 'def' : 'spd'] > 0) D = calcStats(tgt)[phys ? 'def' : 'spd']; }
+  let dmg = Math.floor(Math.floor(Math.floor(2 * user.lvl / 5 + 2) * M.pw * A / D) / 50) + 2;
+  if (phys && user.status === 'brn' && tal(user) !== 'colere') dmg = Math.floor(dmg / 2);
+  if (user._giant > 0) dmg = Math.floor(dmg * 1.5);
+  if (M.eclat) dmg = Math.floor(dmg * 1.15);
+  const eff = M.t === 'none' ? 1 : typeEff(M.t, SP[tgt.sp].types);
+  const own = SP[user.sp].types.includes(M.t);
+  let mod = own ? (tal(user) === 'polyvalent' ? 2 : 1.5) : 1;
+  if (tal(user) === 'dernierelan' && M.t === SP[user.sp].types[0] && user.hp <= maxHp(user) / 3) mod *= 1.5;
+  const w = wx();
+  if (w === 'soleil') mod *= M.t === 'feu' ? 1.5 : M.t === 'eau' ? 0.5 : 1;
+  if (w === 'pluie') mod *= M.t === 'eau' ? 1.5 : M.t === 'feu' ? 0.5 : 1;
+  const h = held(user);
+  if (h === 'bandeauvigueur' && phys) mod *= 1.3;
+  if (h === 'lentillemystique' && !phys) mod *= 1.3;
+  if (h && ITEMS[h].ct === M.t) mod *= 1.2;
+  if (eff > 1 && tal(tgt) === 'ecorce') mod *= 0.75;
+  dmg = Math.max(1, Math.floor(dmg * mod * eff * (crit ? 1.5 : 1) * (0.85 + Math.random() * 0.15)));
+  return { dmg, eff };
+}
+function hits(M, us, ts) {
+  if (!M.ac) return true;
+  let acc = M.ac * accMul(Math.max(-6, Math.min(6, us.acc - ts.eva)));
+  return Math.random() * 100 < acc;
 }
 async function doMove(side, id) {
   const user = side === 'p' ? pm() : fm();
@@ -353,6 +434,7 @@ async function doMove(side, id) {
   const tgt = tside === 'p' ? pm() : fm();
   const M = MOVES[id];
   const uname = nm(side), tname = nm(tside);
+  const us = side === 'p' ? B.ps : B.fs, ts = side === 'p' ? B.fs : B.ps;
   // statut empêchant d'agir
   if (user.status === 'slp') {
     user.slp = (user.slp || 1) - 1;
@@ -360,10 +442,24 @@ async function doMove(side, id) {
     else { await bsay(`${uname} dort profondément.`); return null; }
   }
   if (user.status === 'frz') {
-    if (Math.random() < 0.2) { user.status = null; renderHud(side === 'p' ? 'me' : 'foe'); await bsay(`${uname} n'est plus gelé !`); }
+    if (Math.random() < 0.2 || M.t === 'feu') { user.status = null; renderHud(side === 'p' ? 'me' : 'foe'); await bsay(`${uname} n'est plus gelé !`); }
     else { await bsay(`${uname} est gelé !`); return null; }
   }
   if (B.flinch[side]) { await bsay(`${uname} a peur et ne peut pas attaquer !`); return null; }
+  if (B.conf[side] > 0) {
+    B.conf[side]--;
+    if (B.conf[side] === 0) await bsay(`${uname} n'est plus confus !`, 900);
+    else {
+      await bsay(`${uname} est confus...`, 800);
+      if (Math.random() < 1 / 3) {
+        const st = calcStats(user), d = Math.max(1, Math.floor(Math.floor(Math.floor(2 * user.lvl / 5 + 2) * 40 * st.atk / st.def) / 50) + 2);
+        const from = user.hp; user.hp = Math.max(0, user.hp - d);
+        await animHp(side === 'p' ? 'me' : 'foe', from, user.hp);
+        await bsay('Il se blesse dans sa confusion !', 1000);
+        return await checkFaints();
+      }
+    }
+  }
   if (user.status === 'par' && Math.random() < 0.25) { await bsay(`${uname} est paralysé ! Il ne peut pas attaquer !`); return null; }
   const slot = user.moves.find(mv => mv.id === id);
   if (slot) slot.pp = Math.max(0, slot.pp - 1);
@@ -371,60 +467,82 @@ async function doMove(side, id) {
   await animAttack(side, M);
   const fx = M.fx || {};
   if (M.c === 'x') {
+    if (fx.weather) { await setWeather(fx.weather); return null; }
     if (M.tgt === 'self') {
       if (fx.heal) {
         const mx = maxHp(user);
         if (user.hp >= mx) { await bsay('Mais ça ne sert à rien !'); return null; }
-        const from = user.hp; user.hp = Math.min(mx, user.hp + Math.floor(mx * fx.heal)); sfx('heal');
+        let part = fx.heal; if (fx.sunheal) part = wx() === 'soleil' ? 2 / 3 : wx() ? 0.25 : 0.5;
+        const from = user.hp; user.hp = Math.min(mx, user.hp + Math.floor(mx * part)); sfx('heal');
         await animHp(side === 'p' ? 'me' : 'foe', from, user.hp);
         await bsay(`${uname} récupère des PV !`);
       }
       if (fx.self) await applyStages(side, fx.self);
       return null;
     }
-    if (M.ac && Math.random() * 100 >= M.ac) { await bsay(`${tname} évite l'attaque !`); return null; }
+    if (!hits(M, us, ts)) { await bsay(`${tname} évite l'attaque !`); return null; }
     if (fx.st) {
       if (!canStatus(tgt, fx.st)) { await bsay(`Ça n'a aucun effet sur ${tname}.`); return null; }
       await inflict(tside, fx.st);
     }
+    if (fx.conf) await confuse(tside);
     if (fx.foe) await applyStages(tside, fx.foe);
     return null;
   }
   // capacité offensive
-  if (M.ac && Math.random() * 100 >= M.ac) { await bsay(`L'attaque de ${uname} a raté !`); return null; }
-  const eff = M.t === 'none' ? 1 : typeEff(M.t, SP[tgt.sp].types);
-  if (eff === 0) { await bsay(`Ça n'affecte pas ${tname}...`); return null; }
-  const crit = Math.random() < (fx.crit ? 1 / 8 : 1 / 16);
-  const us = side === 'p' ? B.ps : B.fs, ts = side === 'p' ? B.fs : B.ps;
-  const phys = M.c === 'p';
-  let A = effStat(user, us, phys ? 'atk' : 'spa'), D = effStat(tgt, ts, phys ? 'def' : 'spd');
-  if (crit) { if (us[phys ? 'atk' : 'spa'] < 0) A = calcStats(user)[phys ? 'atk' : 'spa']; if (ts[phys ? 'def' : 'spd'] > 0) D = calcStats(tgt)[phys ? 'def' : 'spd']; }
-  let dmg = Math.floor(Math.floor(Math.floor(2 * user.lvl / 5 + 2) * M.pw * A / D) / 50) + 2;
-  if (phys && user.status === 'brn') dmg = Math.floor(dmg / 2);
-  if (user._giant > 0) dmg = Math.floor(dmg * 1.5);
-  if (M.eclat) dmg = Math.floor(dmg * 1.15);
-  const stab = SP[user.sp].types.includes(M.t) ? 1.5 : 1;
-  dmg = Math.max(1, Math.floor(dmg * stab * eff * (crit ? 1.5 : 1) * (0.85 + Math.random() * 0.15)));
-  dmg = Math.min(dmg, tgt.hp);
-  await animHit(tside, eff);
-  const from = tgt.hp; tgt.hp -= dmg;
-  await animHp(tside === 'p' ? 'me' : 'foe', from, tgt.hp);
-  if (crit) await bsay('Coup critique !', 900);
+  if (!hits(M, us, ts)) { await bsay(`L'attaque de ${uname} a raté !`); return null; }
+  const eff0 = M.t === 'none' ? 1 : typeEff(M.t, SP[tgt.sp].types);
+  if (eff0 === 0) { await bsay(`Ça n'affecte pas ${tname}...`); return null; }
+  const absorb = (tal(tgt) === 'conducteur' && M.t === 'foudre') || (tal(tgt) === 'coeurignifuge' && M.t === 'feu');
+  if (absorb) {
+    const mx = maxHp(tgt), from = tgt.hp; tgt.hp = Math.min(mx, tgt.hp + Math.floor(mx / 4));
+    await animHp(tside === 'p' ? 'me' : 'foe', from, tgt.hp);
+    await bsay(`${TALENTS[tal(tgt)].n} de ${tname} absorbe l'attaque !`, 1100); return null;
+  }
+  const nHits = fx.hits ? (fx.hits[0] === fx.hits[1] ? fx.hits[0] : [2, 2, 3, 3, 4, 5][rnd(0, 5)]) : 1;
+  let total = 0, landed = 0, eff = eff0;
+  for (let k = 0; k < nHits && tgt.hp > 0 && user.hp > 0; k++) {
+    let cc = fx.crit ? 1 / 8 : 1 / 16; if (tal(user) === 'oeilvif') cc *= 2;
+    const crit = tal(tgt) !== 'carapace' && Math.random() < cc;
+    const r = calcDamage(user, tgt, M, side, crit); eff = r.eff;
+    let dmg = Math.min(r.dmg, tgt.hp);
+    const full = tgt.hp >= maxHp(tgt);
+    if (dmg >= tgt.hp && full && (tal(tgt) === 'ancrage' || held(tgt) === 'ceintureancrage')) {
+      dmg = tgt.hp - 1;
+      B.endure = held(tgt) === 'ceintureancrage' && tal(tgt) !== 'ancrage' ? 'item' : 'tal';
+    }
+    await animHit(tside, eff);
+    const from = tgt.hp; tgt.hp -= dmg; total += dmg; landed++;
+    await animHp(tside === 'p' ? 'me' : 'foe', from, tgt.hp);
+    if (crit) await bsay('Coup critique !', 900);
+    if (B.endure) { const how = B.endure === 'item' ? consumeHeld(tgt) : TALENTS.ancrage.n; B.endure = null; await bsay(`${tname} tient bon grâce à ${how} !`, 1100); }
+    // contact physique
+    if (M.c === 'p' && user.hp > 0) {
+      if (tal(tgt) === 'epines') { const d = Math.max(1, Math.floor(maxHp(user) / 8)), f0 = user.hp; user.hp = Math.max(0, user.hp - d); await animHp(side === 'p' ? 'me' : 'foe', f0, user.hp); await bsay(`${uname} se pique sur les Épines !`, 900); }
+      if (tal(tgt) === 'peaustatique' && Math.random() < 0.3 && canStatus(user, 'par')) await inflict(side, 'par');
+    }
+  }
+  if (nHits > 1) await bsay(`Touché ${landed} fois !`, 900);
   if (eff > 1) await bsay("C'est super efficace !", 1000);
   else if (eff < 1) await bsay("Ce n'est pas très efficace...", 1000);
   if (fx.drain && user.hp > 0) {
-    const h = Math.max(1, Math.floor(dmg * fx.drain)); const f0 = user.hp; user.hp = Math.min(maxHp(user), user.hp + h);
+    const h = Math.max(1, Math.floor(total * fx.drain)); const f0 = user.hp; user.hp = Math.min(maxHp(user), user.hp + h);
     await animHp(side === 'p' ? 'me' : 'foe', f0, user.hp); await bsay(`${tname} perd son énergie !`, 900);
   }
-  if (fx.recoil) {
-    const r = Math.max(1, Math.floor(dmg * fx.recoil)); const f0 = user.hp; user.hp = Math.max(0, user.hp - r);
+  if (fx.recoil && user.hp > 0) {
+    const r = Math.max(1, Math.floor(total * fx.recoil)); const f0 = user.hp; user.hp = Math.max(0, user.hp - r);
     await animHp(side === 'p' ? 'me' : 'foe', f0, user.hp); await bsay(`${uname} subit le contrecoup !`, 900);
   }
   if (tgt.hp > 0) {
+    if (tgt.status === 'frz' && M.t === 'feu') { tgt.status = null; renderHud(tside === 'p' ? 'me' : 'foe'); await bsay(`${tname} n'est plus gelé !`); }
     if (fx.st && Math.random() * 100 < (fx.ch || 100) && canStatus(tgt, fx.st)) await inflict(tside, fx.st);
-    if (fx.st === undefined && tgt.status === 'frz' && M.t === 'feu') { tgt.status = null; await bsay(`${tname} n'est plus gelé !`); }
+    if (fx.conf && Math.random() * 100 < fx.conf && !(B.conf[tside] > 0)) await confuse(tside);
     if (fx.foe && Math.random() * 100 < (fx.fch || 100)) await applyStages(tside, fx.foe);
     if (fx.flinch && B.first && Math.random() * 100 < fx.flinch) B.flinch[tside] = true;
+    if (held(tgt) === 'baiesoin' && tgt.hp <= maxHp(tgt) / 2) {
+      const n = consumeHeld(tgt), f0 = tgt.hp; tgt.hp = Math.min(maxHp(tgt), tgt.hp + Math.floor(maxHp(tgt) / 4));
+      await animHp(tside === 'p' ? 'me' : 'foe', f0, tgt.hp); await bsay(`${tname} mange sa ${n} et récupère des PV !`, 1000);
+    }
   }
   if (fx.self && user.hp > 0 && Math.random() * 100 < (fx.sch || 100)) await applyStages(side, fx.self);
   return await checkFaints();
@@ -438,18 +556,21 @@ async function checkFaints() {
     await awardXP(f);
     const next = B.foes.findIndex((m, i) => i > B.fi && m.hp > 0);
     if (next < 0) {
+      for (const i of B.part) if (G.party[i] && G.party[i].hp > 0) addAmi(G.party[i], 1);
       if (B.kind === 'trainer') return await winTrainer();
       return 'win';
     }
-    B.fi = next; B.fs = newStages();
+    B.fi = next; B.fs = newStages(); B.conf.f = 0;
     G.seen[fm().sp] = 1;
     B.part = new Set([B.pi]);
     if (p.hp > 0) {
       await animSend('f'); renderHud('foe');
       await bsay(`${trName()} envoie ${monName(fm())} !`, 1000);
+      await onEntry('f');
     }
   }
   if (pm().hp <= 0) {
+    addAmi(pm(), -1);
     await animFaint('p');
     B.ui.me.hidden = true;
     await bsay(`${monName(pm())} est K.O. !`, 1000);
@@ -468,39 +589,72 @@ async function switchTo(i, voluntary) {
     await tween(200, k => { B.spr.p.scale = 1 - 0.8 * k; });
     B.spr.p.vis = false; B.spr.p.scale = 1;
   }
-  B.pi = i; B.ps = newStages(); B.part.add(i);
+  B.pi = i; B.ps = newStages(); B.part.add(i); B.conf.p = 0;
   await animSend('p');
   await bsay(`Vas-y, ${monName(pm())} !`, 800);
   renderHud('me');
+  await onEntry('p');
+}
+async function hpTick(side, d, msg) {
+  const m = side === 'p' ? pm() : fm(); if (!m || m.hp <= 0) return null;
+  const from = m.hp; m.hp = Math.max(0, Math.min(maxHp(m), m.hp + d));
+  if (m.hp === from) return null;
+  if (d < 0) sfx('weak'); else sfx('heal');
+  await animHp(side === 'p' ? 'me' : 'foe', from, m.hp);
+  await bsay(msg, 900);
+  return d < 0 ? await checkFaints() : null;
 }
 async function endOfTurn() {
   for (const side of ['p', 'f']) {
     const g = side === 'p' ? pm() : fm();
     if (g && g._giant > 0) { g._giant--; if (g._giant === 0) await endGiant(side); }
   }
+  const w = wx();
+  if (w) {
+    B.weather.n--;
+    if (B.weather.n <= 0) { B.weather = null; renderWeather(); await bsay(WEATHER[w].end, 1000); }
+    else if (w === 'sable' || w === 'grele') {
+      await bsay(WEATHER[w].go, 800);
+      for (const side of ['p', 'f']) {
+        const m = side === 'p' ? pm() : fm(); if (!m || m.hp <= 0) continue;
+        const t = SP[m.sp].types;
+        if (w === 'sable' && (t.includes('roc') || t.includes('acier') || t.includes('combat'))) continue;
+        if (w === 'grele' && t.includes('givre')) continue;
+        const r = await hpTick(side, -Math.max(1, Math.floor(maxHp(m) / 16)), `${nm(side)} est blessé par ${w === 'sable' ? 'la tempête de sable' : 'la grêle'} !`); if (r) return r;
+      }
+    }
+  }
   for (const side of ['p', 'f']) {
     const m = side === 'p' ? pm() : fm();
     if (!m || m.hp <= 0) continue;
-    if (m.status === 'brn' || m.status === 'psn') {
-      const d = Math.max(1, Math.floor(maxHp(m) / (m.status === 'brn' ? 16 : 8)));
-      const from = m.hp; m.hp = Math.max(0, m.hp - d);
-      sfx('weak');
-      await animHp(side === 'p' ? 'me' : 'foe', from, m.hp);
-      await bsay(`${side === 'p' ? nm('p') : nm('f')} souffre ${m.status === 'brn' ? 'de sa brûlure' : 'du poison'} !`, 900);
-      const r = await checkFaints(); if (r) return r;
+    if (m.status === 'brn' || m.status === 'psn' || m.status === 'tox') {
+      let d = Math.max(1, Math.floor(maxHp(m) / (m.status === 'brn' ? 16 : 8)));
+      if (m.status === 'tox') { d = Math.max(1, Math.floor(maxHp(m) * (m.toxN || 1) / 16)); m.toxN = Math.min(15, (m.toxN || 1) + 1); }
+      const r = await hpTick(side, -d, `${nm(side)} souffre ${m.status === 'brn' ? 'de sa brûlure' : 'du poison'} !`); if (r) return r;
     }
+    if (m.hp > 0 && tal(m) === 'sevelente') await hpTick(side, Math.max(1, Math.floor(maxHp(m) / 16)), `La Sève Lente de ${nm(side)} le soigne un peu.`);
+    if (m.hp > 0 && held(m) === 'amulettevitale') await hpTick(side, Math.max(1, Math.floor(maxHp(m) / 16)), `L'Amulette Vitale de ${nm(side)} lui rend des PV.`);
   }
   return null;
 }
 async function awardXP(foe) {
   const base = SP[foe.sp].yield * foe.lvl / 7 * (B.kind === 'trainer' ? 1.5 : 1) * (G.keys.ampli ? 3 : 1);
+  // points d'entraînement : la statistique la plus haute de la créature vaincue
+  const fs = SP[foe.sp], peK = STATK.reduce((a, k) => fs.base[k] > fs.base[a] ? k : a, 'hp'), peN = ['3', 'L', 'M', 'P'].includes(fs.stage) || (fs.stage === '2' && !fs.next) ? 2 : 1;
   for (let i = 0; i < G.party.length; i++) {
     const m = G.party[i];
-    if (m.hp <= 0 || m.lvl >= LVL_CAP) continue;
+    if (m.hp <= 0) continue;
+    if (B.part.has(i)) {
+      m.ev = m.ev || {};
+      const room = Math.min(PE_MAX - (m.ev[peK] || 0), PE_TOTAL - peTotal(m));
+      if (room > 0) m.ev[peK] = (m.ev[peK] || 0) + Math.min(room, peN);
+    }
+    if (m.lvl >= LVL_CAP) continue;
     let amt;
     if (B.part.has(i)) amt = Math.floor(base);
     else if (G.keys.partage && G.opts.share !== false) amt = Math.floor(base / 2);
     else continue;
+    if (m.item === 'talismansavant') amt = Math.floor(amt * 1.5);
     amt = Math.max(1, amt);
     await bsay(`${monName(m)} gagne ${amt} points d'expérience !`, 900);
     await gainXP(m, amt, i === B.pi);
@@ -513,6 +667,7 @@ async function gainXP(m, amt, active) {
   while (m.lvl < LVL_CAP && m.xp >= xpAt(m.sp, m.lvl + 1)) {
     const oldMax = maxHp(m);
     m.lvl++;
+    addAmi(m, 2);
     m.hp = Math.max(m.hp > 0 ? 1 : 0, m.hp + maxHp(m) - oldMax);
     sfx('level');
     if (active && B) renderHud('me');
@@ -616,7 +771,7 @@ async function doGiant(side) {
   const m = side === 'p' ? pm() : fm(), s = side === 'p' ? B.spr.p : B.spr.f;
   sfx('super'); const from = m.hp;
   await tween(600, k => { s.scale = 1 + 0.35 * k; B.screenFlash = 0.4 * Math.sin(k * Math.PI); }); B.screenFlash = 0;
-  m._giant = 3; m.hp = Math.min(maxHp(m), m.hp * 2);
+  m._giant = 3; m.hp = Math.min(maxHp(m), m.hp * 2); // maxHp double tant que _giant > 0
   await animHp(side === 'p' ? 'me' : 'foe', from, m.hp);
   await bsay(`${monName(m)} devient colossal ! Ses PV doublent pendant trois tours.`, 1300);
 }
