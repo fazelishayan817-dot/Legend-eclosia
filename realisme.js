@@ -32,6 +32,59 @@
   };
 })();
 
+/* ---------- Passants : des habitants qui marchent sur les trottoirs des cités ---------- */
+const PASSANT_LINES = [
+  "Pardon, je suis pressé, j'ai un rendez-vous au quartier d'affaires !",
+  "Je fais le tour du parc tous les matins. Mon Éclos adore ça.",
+  "Tu as vu la place du Marché ? Le samedi, on ne peut plus y circuler.",
+  "Je rentre du travail. Encore une journée à l'usine...",
+  "Avec tous ces nouveaux quartiers, je me perds dans ma propre ville !",
+  "Je vais aux Galeries. Il paraît qu'il y a des soldes sur les Sphères.",
+  "Bonjour ! Belle journée pour une promenade, non ?",
+  "Mon Éclos me tire toujours vers le bassin. Il veut nager.",
+  "On dit qu'un dresseur très fort est passé en ville hier.",
+  "J'habite dans les lotissements de l'Est. C'est calme, le soir.",
+];
+(function () {
+  const PATH = c => c === ',';
+  const _gen = genTown;
+  genTown = function (id) {
+    const m = _gen(id);
+    try {
+      if (m && m.kind === 'town' && m.w >= 90) {
+        const R = rng(hashStr(id + ':passants')), cells = [];
+        for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < m.w - 2; x++) if (PATH(m.t[y][x]) && !m.warps.some(w => w.x === x && w.y === y) && !m.npcs.some(n => n.x === x && n.y === y)) cells.push([x, y]);
+        const N = Math.min(26, Math.floor(cells.length / 70));
+        for (let i = 0; i < N && cells.length; i++) {
+          const [x, y] = cells.splice(Math.floor(R() * cells.length), 1)[0];
+          m.npcs.push({ kind: 'npc', x, y, dir: ['up', 'down', 'left', 'right'][Math.floor(R() * 4)], pal: NPC_PALS[Math.floor(R() * NPC_PALS.length)], text: PASSANT_LINES[Math.floor(R() * PASSANT_LINES.length)], walk: 1, pace: 0.5 + R() * 0.5 });
+        }
+      }
+    } catch (e) { console.warn('passants', e); }
+    return m;
+  };
+  const OPP_D = { up: 'down', down: 'up', left: 'right', right: 'left' };
+  const _upd = updateNpcs;
+  updateNpcs = function () {
+    _upd();
+    if (RT.busy || (UI.stack && UI.stack.length) || !RT.map) return;
+    const m = RT.map;
+    for (const n of RT.npcs) {
+      if (!n.walk || n.mv) continue;
+      if (n.pause > 0) { n.pause--; continue; }
+      if (Math.random() > 0.35 * (n.pace || 1)) continue;
+      const ok = d => { const [dx, dy] = DXY[d], x = n.x + dx, y = n.y + dy, row = m.t[y]; return row && PATH(row[x]) && !m.warps.some(w => w.x === x && w.y === y) && !blockedFor(x, y, 'npc'); };
+      const dirs = ['up', 'down', 'left', 'right'].filter(ok);
+      if (!dirs.length) { n.pause = 30; continue; }
+      let d = n.dir;
+      const side = dirs.filter(x => x !== n.dir && x !== OPP_D[n.dir]);
+      if (!ok(d) || (side.length && Math.random() < 0.18)) d = side.length ? side[Math.floor(Math.random() * side.length)] : dirs.includes(d) ? d : dirs[0];
+      if (Math.random() < 0.02) { n.pause = 60 + Math.floor(Math.random() * 120); continue; }   // petite pause, on regarde autour
+      npcStep(n, d);
+    }
+  };
+})();
+
 /* ---------- Ambiance sonore ---------- */
 const AMB = { on: true, nodes: null, last: 0, gullT: 0, birdT: 0, crT: 0 };
 try { AMB.on = localStorage.getItem('eclosia_amb') !== '0'; } catch (e) { }

@@ -214,17 +214,17 @@
   /* ---------- Sol des villes : pavés, dalles ou asphalte, bordures, gazon tondu, herbe usée ---------- */
   const isPaved = c => c === ',' || c === 'D' || c === 'x';
   function townStyle(m) { return ['pave', 'dalle', 'pave', 'beton'][hashStr(m.id + ':sol') % 4]; }
-  function isAvenue(m, x, y) { return m.w === 54 && ((y === 10 || y === 11 || y === 31 || y === 32) || (x === 13 || x === 14) && y >= 20 || x === 40 || x === 41); }
+  function isAvenue(m, x, y) { const A = m.avenues; if (!A) return false; return (A.rows.includes(y) && (x >= 26 || y > 21)) || (A.cols.includes(x) && (y >= 20 || x >= 28)); }
   function townGround(x, m, tx, ty, c) {
     const X = tx * TS, Y = ty * TS, r = rng(hashStr(m.id + tx + ',' + ty + 'sol')), at = (dx, dy) => { const row = m.t[ty + dy]; return row ? row[tx + dx] : undefined; };
     if (c === ',' ) {
       if (isAvenue(m, tx, ty)) {   // asphalte grenu, marquage au milieu de l'avenue
         x.fillStyle = '#5c5e64'; x.fillRect(X, Y, TS, TS);
         for (let i = 0; i < 26; i++) { x.fillStyle = r() < 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.1)'; x.fillRect(X + r() * TS, Y + r() * TS, 0.6, 0.6); }
-        const hz = ty === 10 || ty === 31, vt = tx === 13 || tx === 40;
+        const A = m.avenues, hz = A.rows.includes(ty) && A.rows.includes(ty + 1), vt = A.cols.includes(tx) && A.cols.includes(tx + 1);
         x.fillStyle = 'rgba(240,236,220,.8)';
-        if (m.t[ty + (hz ? 1 : 0)] && (ty === 10 || ty === 31)) { if (tx % 2) x.fillRect(X + 2, Y + TS - 0.6, TS - 4, 1.2); }
-        else if (vt) { if (ty % 2) x.fillRect(X + TS - 0.6, Y + 2, 1.2, TS - 4); }
+        if (hz && !A.cols.includes(tx)) { if (tx % 2) x.fillRect(X + 2, Y + TS - 0.6, TS - 4, 1.2); }
+        else if (vt && !A.rows.includes(ty)) { if (ty % 2) x.fillRect(X + TS - 0.6, Y + 2, 1.2, TS - 4); }
       } else {
         const st = townStyle(m);
         const base = st === 'dalle' ? [196, 188, 172] : st === 'beton' ? [186, 186, 182] : [178, 162, 142];
@@ -1333,7 +1333,7 @@
     [[-0.5 - Mg, -0.5 - Mg, m.w + 2 * Mg, Mg], [-0.5 - Mg, m.h - 0.5, m.w + 2 * Mg, Mg], [-0.5 - Mg, -0.5, Mg, m.h], [m.w - 0.5, -0.5, Mg, m.h]].forEach(([x0, z0, w, d]) => {
       const t2 = bt.clone(); t2.needsUpdate = true; t2.repeat.set(w, d); const mt = bm.clone(); mt.map = t2;
       const pl = new T.Mesh(new T.PlaneGeometry(w, d), mt); pl.rotation.x = -Math.PI / 2; pl.position.set(x0 + w / 2, -0.02, z0 + d / 2); pl.receiveShadow = true; W.group.add(pl); });
-    if (m.big) { const u = new T.Mesh(new T.PlaneGeometry(m.w, m.h), bm.clone()); u.material.map = bt.clone(); u.material.map.needsUpdate = true; u.material.map.repeat.set(m.w, m.h); u.rotation.x = -Math.PI / 2; u.position.set(m.w / 2 - 0.5, -0.42, m.h / 2 - 0.5); W.group.add(u); }
+    if (m.big || W.lazy) { const u = new T.Mesh(new T.PlaneGeometry(m.w, m.h), bm.clone()); u.material.map = bt.clone(); u.material.map.needsUpdate = true; u.material.map.repeat.set(m.w, m.h); u.rotation.x = -Math.PI / 2; u.position.set(m.w / 2 - 0.5, -0.42, m.h / 2 - 0.5); W.group.add(u); }
     if (m.big) return;
     const r = rng(hashStr(m.id + ':border')), ring = [], E = 7;
     for (let y = -E; y < m.h + E; y++) for (let x = -E; x < m.w + E; x++) { if (x >= 0 && y >= 0 && x < m.w && y < m.h) continue; ring.push([x + (r() - 0.5) * 0.5, y + (r() - 0.5) * 0.5, 0.85 + r() * 0.5, r() * 6]); }
@@ -1353,7 +1353,8 @@
   function streamChunks(W, px, py) {
     if (!W.lazy) return;
     const ccx = Math.floor(px / CH), ccy = Math.floor(py / CH); let built = 0;
-    for (let r = 0; r <= 1 && built < 1; r++) for (let dy = -r; dy <= r && built < 1; dy++) for (let dx = -r; dx <= r && built < 1; dx++) {
+    const RR = W.map.kind === 'town' ? 2 : 1;   // en ville : on prépare aussi les îlots voisins (cités de 150 m)
+    for (let r = 0; r <= RR && built < 1; r++) for (let dy = -r; dy <= r && built < 1; dy++) for (let dx = -r; dx <= r && built < 1; dx++) {
       const cx = ccx + dx, cy = ccy + dy, k = cx + ',' + cy; if (cx < 0 || cy < 0 || cx >= W.nx || cy >= W.ny || W.chunks.has(k)) continue;
       const c = buildChunk(W, cx, cy); W.chunks.set(k, c); W.group.add(c); built++;
     }
