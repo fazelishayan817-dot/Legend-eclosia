@@ -117,9 +117,16 @@
     return (MAT_CACHE[k] = [side, side, tm, side, side, side]);
   }
   function leafCanvas(P, snow) {
-    const c = mkCanvas(32, 32), x = c.getContext('2d'), r = rng(7); x.fillStyle = P.tr; x.fillRect(0, 0, 32, 32);
-    for (let i = 0; i < 170; i++) { x.fillStyle = [P.tr2, P.tr3, P.tr, P.tr2][Math.floor(r() * 4)]; x.fillRect(Math.floor(r() * 32), Math.floor(r() * 32), 2, 2); }
-    if (snow) { for (let i = 0; i < 90; i++) { x.fillStyle = '#ffffff'; x.fillRect(Math.floor(r() * 32), Math.floor(r() * 14), 3, 2); } }
+    // feuillage : des centaines de petites feuilles rondes, ombres et reflets
+    const c = mkCanvas(64, 64), x = c.getContext('2d'), r = rng(7); x.fillStyle = dhex(P.tr, 0.12); x.fillRect(0, 0, 64, 64);
+    const cols = [dhex(P.tr, 0.25), P.tr2, P.tr, P.tr3, lhex(P.tr, 0.12), P.tr2];
+    for (let i = 0; i < 900; i++) {
+      const px = r() * 64, py = r() * 64, rr = 1.2 + r() * 2.2, a = r() * 3.14;
+      x.fillStyle = cols[Math.floor(r() * cols.length)];
+      for (const [ox, oy] of [[0, 0], [64, 0], [-64, 0], [0, 64], [0, -64]]) { x.beginPath(); x.ellipse(px + ox, py + oy, rr, rr * 0.6, a, 0, 7); x.fill(); }
+    }
+    x.fillStyle = 'rgba(255,255,230,.18)'; for (let i = 0; i < 120; i++) x.fillRect(Math.floor(r() * 64), Math.floor(r() * 64), 1, 1);
+    if (snow) { for (let i = 0; i < 160; i++) { x.fillStyle = '#ffffff'; x.beginPath(); x.ellipse(r() * 64, r() * 28, 2 + r() * 2, 1.2, 0, 0, 7); x.fill(); } }
     return c;
   }
   // touffe d'herbe haute dessinée comme la tuile 2D (mêmes brins courbes), sur fond transparent
@@ -141,7 +148,7 @@
     const x0 = cx * CH, y0 = cy * CH, x1 = Math.min(m.w, x0 + CH), y1 = Math.min(m.h, y0 + CH);
     const base = m.kind === 'int' ? null : '.';
     for (let y = y0; y < y1; y++) for (let xx = x0; xx < x1; xx++) {
-      let ch = m.t[y][xx]; if ((ch === 'T' || ch === 'L') && base) ch = base;
+      let ch = m.t[y][xx]; if ((ch === 'T' || ch === 'L' || ch === 'R' || ch === 'r' || ch === 'b') && base) ch = base;
       x.drawImage(tileHD(ch, m.palAt ? m.palAt(xx, y) : m.pal, hashStr(xx + ',' + y) % 4, 0), xx * TS, y * TS, TS, TS);
     }
     if (m.kind !== 'int' && typeof softenEdges === 'function') { try {
@@ -151,7 +158,19 @@
   }
   // relief doux : herbe un peu bombée, chemins plats, eau en creux (2 sommets par case)
   const TH = { '~': -0.3, ',': 0, '=': 0, 's': 0.0, 'D': 0, 'x': 0 };
-  function tileH(m, x, y) { if (m.kind === 'int') return 0; x = Math.max(0, Math.min(m.w - 1, x)); y = Math.max(0, Math.min(m.h - 1, y)); const c = m.t[y][x]; return c in TH ? TH[c] : 0.035; }
+  // collines douces dans la nature, jamais près d'un chemin, d'une maison ou de l'eau
+  const HILLY = new Set(['.', '"', 'T', 'b', 'r', 'R', 'f', 's']);
+  function hillAt(m, x, y) {
+    if (m.kind === 'int' || m.env === 'sacred') return 0;
+    for (let r = 1; r <= 2; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+      const row = m.t[y + dy], c = row && row[x + dx]; if (c == null) continue;
+      if (!HILLY.has(c)) return r === 1 ? 0 : 0.45 * hillN(m, x, y);
+    }
+    return hillN(m, x, y);
+  }
+  const hillN = (m, x, y) => 0.24 * Math.max(0, hn3(x * 0.13, 0, y * 0.13, m.w * 31 + m.h) - 0.3) / 0.7;
+  function tileH(m, x, y) { if (m.kind === 'int') return 0; x = Math.max(0, Math.min(m.w - 1, x)); y = Math.max(0, Math.min(m.h - 1, y)); const c = m.t[y][x]; return c in TH ? TH[c] : 0.035 + hillAt(m, x, y); }
   H3.groundAt = (x, y) => (RT.map ? Math.max(0, tileH(RT.map, Math.round(x), Math.round(y))) : 0);
   function reliefGeometry(m, x0, y0, cw, chh) {
     const g = new T.PlaneGeometry(cw, chh, cw * 2, chh * 2); g.rotateX(-Math.PI / 2); g.translate(x0 + cw / 2 - 0.5, 0, y0 + chh / 2 - 0.5);
@@ -193,6 +212,209 @@
       metalLight: std({ color: '#c4c8d0', metalness: 0.3, roughness: 0.5 }), goods: std({ map: ctex(tileHD('H', 'int', 1, 0)), roughness: 0.8 }), tv: std({ map: tvTex, emissiveMap: tvTex, emissive: '#ffffff', emissiveIntensity: 0.8, toneMapped: false }),
     });
   }
+  /* ---------- Formes organiques : arbres, rochers, buissons ----------
+     Des volumes lissés et déformés par un bruit doux (plus de facettes),
+     plusieurs espèces d'arbres selon le biome, du vent dans les feuillages,
+     des couleurs dégradées (ombre en bas, lumière en haut). */
+  function hn3(x, y, z, s) {
+    const f = t => t * t * (3 - 2 * t), L = (a, b, t) => a + (b - a) * t;
+    const h = (i, j, k) => { let n = Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(k, 1440670441) + Math.imul(s, 2246822519 | 0); n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+    const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = f(x - xi), yf = f(y - yi), zf = f(z - zi);
+    return L(L(L(h(xi, yi, zi), h(xi + 1, yi, zi), xf), L(h(xi, yi + 1, zi), h(xi + 1, yi + 1, zi), xf), yf),
+      L(L(h(xi, yi, zi + 1), h(xi + 1, yi, zi + 1), xf), L(h(xi, yi + 1, zi + 1), h(xi + 1, yi + 1, zi + 1), xf), yf), zf);
+  }
+  const nonIdx = g => (g.index ? g.toNonIndexed() : g);
+  // normales moyennées par position : surface lisse, sans facettes
+  function smoothNormals(g) {
+    g.computeVertexNormals();
+    const p = g.attributes.position, n = g.attributes.normal, acc = new Map();
+    const key = i => Math.round(p.getX(i) * 500) + ',' + Math.round(p.getY(i) * 500) + ',' + Math.round(p.getZ(i) * 500);
+    for (let i = 0; i < p.count; i++) { const k = key(i), a = acc.get(k) || [0, 0, 0]; a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); acc.set(k, a); }
+    for (let i = 0; i < p.count; i++) { const a = acc.get(key(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+    n.needsUpdate = true; return g;
+  }
+  function place(g, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, rz = 0, rx = 0) {
+    const q = new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz));
+    g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(x, y, z), q, new T.Vector3(sx, sy, sz))); return g;
+  }
+  // couleur par sommet : fn(x, y, z, ny) -> [r, g, b]
+  function paint(g, fn) {
+    const p = g.attributes.position, n = g.attributes.normal, c = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { const v = fn(p.getX(i), p.getY(i), p.getZ(i), n ? n.getY(i) : 0); c[i * 3] = v[0]; c[i * 3 + 1] = v[1]; c[i * 3 + 2] = v[2]; }
+    g.setAttribute('color', new T.BufferAttribute(c, 3)); return g;
+  }
+  function merge(list) {
+    let N = 0; list.forEach(g => { N += g.attributes.position.count; });
+    const P = new Float32Array(N * 3), Nn = new Float32Array(N * 3), U = new Float32Array(N * 2), C = new Float32Array(N * 3).fill(1);
+    let o = 0;
+    for (const g of list) {
+      const c = g.attributes.position.count;
+      P.set(g.attributes.position.array, o * 3); Nn.set(g.attributes.normal.array, o * 3);
+      if (g.attributes.uv) U.set(g.attributes.uv.array, o * 2);
+      if (g.attributes.color) C.set(g.attributes.color.array, o * 3);
+      o += c;
+    }
+    const out = new T.BufferGeometry();
+    out.setAttribute('position', new T.BufferAttribute(P, 3)); out.setAttribute('normal', new T.BufferAttribute(Nn, 3));
+    out.setAttribute('uv', new T.BufferAttribute(U, 2)); out.setAttribute('color', new T.BufferAttribute(C, 3));
+    out.computeBoundingSphere(); return out;
+  }
+  // boule bosselée (feuillage, rocher)
+  function blob(r, detail, amp, seed, freq = 2.2) {
+    const g = nonIdx(new T.IcosahedronGeometry(r, detail)), p = g.attributes.position, v = new T.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).normalize();
+      const d = 1 + amp * (hn3(v.x * freq + 10, v.y * freq + 20, v.z * freq + 30, seed) - 0.5) * 2 + amp * 0.5 * (hn3(v.x * freq * 2.3, v.y * freq * 2.3, v.z * freq * 2.3, seed + 7) - 0.5);
+      p.setXYZ(i, v.x * r * d, v.y * r * d, v.z * r * d);
+    }
+    return smoothNormals(g);
+  }
+  const shade = (base, lo, hi) => (y, y0, y1) => { const k = Math.max(0, Math.min(1, (y - y0) / (y1 - y0))); const s = lo + (hi - lo) * k; return [base[0] * s, base[1] * s, base[2] * s]; };
+  // tronc conique un peu tordu, écorce plus sombre en bas
+  function trunkGeo(h, r0, r1, bend, seed, seg = 7) {
+    const g = nonIdx(new T.CylinderGeometry(r1, r0, h, seg, 5, true)); g.translate(0, h / 2, 0);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = y / h; p.setX(i, p.getX(i) + bend * Math.sin(k * 2.6 + seed) * k); p.setZ(i, p.getZ(i) + bend * 0.6 * Math.cos(k * 2.1 + seed) * k); }
+    smoothNormals(g); const sh = shade([1, 1, 1], 0.55, 1.05); return paint(g, (x, y) => sh(y, 0, h));
+  }
+  const TREE_KINDS = ['feuillu', 'sapin', 'ovale', 'palmier', 'cactus', 'mort'];
+  // chaque espèce : un tronc et une couronne, base au sol (y = 0)
+  function treeGeo(kind, snow) {
+    const S = snow ? [1, 1, 1] : null, snowy = (c, ny, y, y0) => (S && ny > 0.35 && y > y0 ? [0.95, 0.97, 1] : c);
+    if (kind === 'feuillu') {
+      const parts = [[0.62, 0, 1.3, 0, 1], [0.46, 0.34, 1.05, 0.12, 2], [0.44, -0.3, 1.1, -0.16, 3], [0.4, 0.06, 1.74, -0.04, 4], [0.36, -0.1, 1.5, 0.34, 5]]
+        .map(([r, x, y, z, s]) => place(blob(r, 1, 0.2, s), x, y, z, 1, 0.9, 1));
+      const crown = merge(parts), sh = shade([1, 1, 1], 0.55, 1.12);
+      paint(crown, (x, y, z, ny) => snowy(sh(y + ny * 0.12, 0.7, 2.1), ny, y, 1.3));
+      const t1 = trunkGeo(1.2, 0.15, 0.08, 0.06, 1), br = place(trunkGeo(0.5, 0.06, 0.03, 0.02, 2, 5), 0.06, 0.75, 0, 1, 1, 1, 0, -0.9);
+      return { crown, trunk: merge([t1, br]), sway: 0.05 };
+    }
+    if (kind === 'ovale') {
+      const crown = merge([place(blob(0.42, 1, 0.16, 11), 0, 1.5, 0, 1, 2.0, 1), place(blob(0.3, 1, 0.2, 12), 0.08, 2.15, 0.04, 1, 1.4, 1)]), sh = shade([1, 1, 1], 0.58, 1.1);
+      paint(crown, (x, y, z, ny) => snowy(sh(y, 0.8, 2.5), ny, y, 1.5));
+      return { crown, trunk: trunkGeo(1.0, 0.1, 0.06, 0.03, 3), sway: 0.045 };
+    }
+    if (kind === 'sapin') {
+      const tiers = [[0.7, 0.85, 0.55], [0.56, 0.8, 1.05], [0.42, 0.72, 1.5], [0.26, 0.6, 1.92]].map(([r, h, y], i) => {
+        const g = nonIdx(new T.ConeGeometry(r, h, 12, 3, true)), p = g.attributes.position;
+        for (let k = 0; k < p.count; k++) { const X = p.getX(k), Z = p.getZ(k), Y = p.getY(k), a = Math.atan2(Z, X), low = (h / 2 - Y) / h;
+          const j = 1 + 0.16 * Math.sin(a * 7 + i * 1.7) * low + 0.1 * (hn3(X * 3, Y * 3, Z * 3, 20 + i) - 0.5);
+          p.setXYZ(k, X * j, Y - (low > 0.95 ? 0.06 * (1 + Math.sin(a * 7 + i)) : 0), Z * j); }
+        smoothNormals(g); g.translate(0, y + h / 2, 0); return g; });
+      const crown = merge(tiers);
+      paint(crown, (x, y, z, ny) => { const t = ((y - 0.55) % 0.47) / 0.47, s = 0.5 + 0.55 * Math.max(0, Math.min(1, t)) + 0.15 * (y / 2.5); return snowy([s, s, s], ny, y, 0.5); });
+      return { crown, trunk: trunkGeo(0.9, 0.12, 0.07, 0.01, 4), sway: 0.03 };
+    }
+    if (kind === 'palmier') {
+      const h = 2.0, tr = nonIdx(new T.CylinderGeometry(0.07, 0.12, h, 8, 10, true)); tr.translate(0, h / 2, 0);
+      const p = tr.attributes.position;
+      for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = y / h, ring = 1 + 0.12 * (((y * 7) % 1) < 0.35 ? 1 : 0); p.setXYZ(i, p.getX(i) * ring + 0.45 * k * k, y, p.getZ(i) * ring); }
+      smoothNormals(tr); const sh = shade([1, 1, 1], 0.7, 1.05); paint(tr, (x, y) => { const v = sh(y, 0, h); return [v[0] * 1.1, v[1], v[2] * 0.85]; });
+      const fronds = [];
+      for (let k = 0; k < 8; k++) {
+        // palme : large au milieu, pointue au bout, qui retombe en arc ; nervure centrale en creux
+        const L = 0.95 + (k % 3) * 0.12, f = nonIdx(new T.PlaneGeometry(1, 1, 10, 4)); f.translate(0.5, 0, 0);
+        const q = f.attributes.position;
+        for (let i = 0; i < q.count; i++) { const u = q.getX(i), w = q.getY(i), wid = 0.42 * Math.sin(Math.PI * Math.min(1, u * 1.15)) * (1 - 0.25 * u) * (1 + 0.12 * Math.sin(u * 40));
+          q.setXYZ(i, u * L, 0.25 * u - 0.95 * u * u * L - 0.06 * Math.abs(w) * 2, w * wid); }
+        smoothNormals(f);
+        place(f, 0.45, h + 0.02, 0, 1, 1, 1, k / 8 * Math.PI * 2 + (k % 2) * 0.25, 0.1 * (k % 3) - 0.05);
+        fronds.push(f);
+      }
+      const crown = merge(fronds); paint(crown, (x, y) => { const s = 0.6 + 0.5 * Math.max(0, Math.min(1, (y - 1.4) / 0.7)); return [s, s, s]; });
+      return { crown, trunk: tr, sway: 0.08, double: true };
+    }
+    if (kind === 'cactus') {
+      const col = (r, h) => { const g = nonIdx(new T.CylinderGeometry(r, r * 1.05, h, 12, 4, true)); g.translate(0, h / 2, 0);
+        const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), j = 1 + 0.08 * Math.cos(a * 8); p.setX(i, p.getX(i) * j); p.setZ(i, p.getZ(i) * j); }
+        const top = nonIdx(new T.SphereGeometry(r, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2)); top.translate(0, h, 0);
+        return smoothNormals(merge([smoothNormals(g), top])); };
+      const crown = merge([col(0.17, 1.3), place(col(0.1, 0.45), 0.3, 0.6, 0), place(col(0.09, 0.3), -0.27, 0.8, 0.05), place(col(0.09, 0.28), 0.16, 0.66, 0, 1, 1, 1, 0, -Math.PI / 2), place(col(0.08, 0.22), -0.12, 0.88, 0.05, 1, 1, 1, 0, Math.PI / 2)]);
+      paint(crown, (x, y, z) => { const a = Math.atan2(z, x), s = 0.7 + 0.25 * (y / 1.5) + 0.08 * Math.cos(a * 8); return [s * 0.85, s, s * 0.8]; });
+      return { crown, trunk: null, sway: 0 };
+    }
+    // arbre mort (volcan) : tronc et branches nues
+    const parts = [trunkGeo(1.3, 0.13, 0.05, 0.08, 7)];
+    [[0.5, 0.75, 0.8, 0.3], [0.45, 0.95, -0.9, 2.2], [0.35, 1.1, 0.7, 4.1], [0.3, 0.6, -0.7, 5.3]].forEach(([l, y, rz, ry], i) => parts.push(place(trunkGeo(l, 0.05, 0.015, 0.04, 9 + i, 5), 0, y, 0, 1, 1, 1, ry, rz)));
+    return { crown: null, trunk: merge(parts), sway: 0 };
+  }
+  function rockGeo(i, snow, moss) {
+    const g = blob(0.5, 2, 0.26, 40 + i * 13, 1.7), p = g.attributes.position, R = rng(70 + i), v = new T.Vector3();
+    // pierre fendue : quelques plans de taille qui aplatissent des faces
+    const cuts = Array.from({ length: 5 }, () => { const a = R() * 6.28, e = (R() - 0.2) * 1.2; return [new T.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)), 0.3 + R() * 0.12]; });
+    for (let k = 0; k < p.count; k++) {
+      v.fromBufferAttribute(p, k);
+      for (const [n, d] of cuts) { const t = v.dot(n); if (t > d) v.addScaledVector(n, d - t); }
+      const y = v.y; p.setXYZ(k, v.x, (y < -0.2 ? -0.2 - (y + 0.2) * 0.2 : y) * (0.72 + i * 0.08), v.z);
+    }
+    smoothNormals(g);
+    return paint(g, (x, y, z, ny) => {
+      const n = 0.7 + 0.4 * hn3(x * 7, y * 7, z * 7, 50 + i), s = n * (0.5 + 0.42 * Math.max(0, y + 0.3) + 0.12 * ny);
+      if (snow && ny > 0.45) return [0.96, 0.97, 1];
+      if (moss && ny > 0.55) { const m = (ny - 0.55) * 1.6 * hn3(x * 4, 1, z * 4, 60); return [s * (1 - m * 0.55), s * (1 - m * 0.15), s * (1 - m * 0.65)]; }
+      return [s, s, s];
+    });
+  }
+  function bushGeo(snow) {
+    const parts = [[0.34, 0, 0.3, 0, 31], [0.27, 0.24, 0.24, 0.08, 32], [0.26, -0.22, 0.23, -0.1, 33], [0.22, 0.03, 0.52, 0.04, 34], [0.22, 0.05, 0.25, 0.26, 35]]
+      .map(([r, x, y, z, s]) => place(blob(r, 1, 0.22, s), x, y, z, 1, 0.85, 1));
+    const g = merge(parts), sh = shade([1, 1, 1], 0.5, 1.1);
+    return paint(g, (x, y, z, ny) => (snow && ny > 0.4 && y > 0.35 ? [0.95, 0.97, 1] : sh(y, 0.05, 0.75)));
+  }
+  // bloc aux arêtes adoucies, UV par face (texture de la tuile sur chaque face)
+  function bevelBox(b) {
+    const s = new T.Shape(), h = 0.5 - b; s.moveTo(-h, -h); s.lineTo(h, -h); s.lineTo(h, h); s.lineTo(-h, h); s.lineTo(-h, -h);
+    const g = nonIdx(new T.ExtrudeGeometry(s, { depth: 1 - 2 * b, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 1 }));
+    g.translate(0, 0, -(1 - 2 * b) / 2); g.rotateX(-Math.PI / 2);
+    g.computeVertexNormals();
+    const p = g.attributes.position, n = g.attributes.normal, uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
+      const [u, v] = ay > 0.6 ? [x + 0.5, 0.5 - z] : ax > 0.6 ? [z + 0.5, y + 0.5] : [x + 0.5, y + 0.5]; uv[i * 2] = u; uv[i * 2 + 1] = v; }
+    g.setAttribute('uv', new T.BufferAttribute(uv, 2)); return g;
+  }
+  function swayMat(mt, amp) {
+    if (!amp) return mt;
+    mt.onBeforeCompile = sh => {
+      sh.uniforms.uT = WU.uT;
+      sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float sw = max(0.0, position.y - 0.5) * ${amp.toFixed(3)}; vec4 ip = instanceMatrix[3];
+        transformed.x += sin(uT * 1.3 + ip.x * 0.7 + ip.z * 0.5) * sw; transformed.z += cos(uT * 1.1 + ip.x * 0.4 + ip.z * 0.3) * sw * 0.6;`);
+    };
+    mt.customProgramCacheKey = () => 'sway' + amp;
+    return mt;
+  }
+  const geoRes = (W, k, fn) => (W.res['g_' + k] ||= fn());
+  function treeKind(m, x, y, cpal, v) {
+    const b = m.biomeAt ? m.biomeAt(x, y) : null;
+    if (b === 'desert') return v < 0.85 ? 'cactus' : 'mort';
+    if (b === 'volcan') return v < 0.7 ? 'mort' : 'sapin';
+    if (b === 'neige' || cpal === 'neige') return v < 0.85 ? 'sapin' : 'ovale';
+    if (b === 'montagne') return v < 0.65 ? 'sapin' : v < 0.85 ? 'ovale' : 'feuillu';
+    if (b === 'plage') return v < 0.65 ? 'palmier' : 'feuillu';
+    if (b === 'jungle') return v < 0.2 ? 'palmier' : 'feuillu';
+    return v < 0.58 ? 'feuillu' : v < 0.78 ? 'ovale' : 'sapin';
+  }
+  // forêt : une série d'instances par espèce, teinte légèrement différente pour chaque arbre
+  function addTrees(parent, W, list, P, snow, RS) {
+    const by = {}; list.forEach(t => (by[t.k] ||= []).push(t));
+    const col = new T.Color();
+    for (const k in by) {
+      const L = by[k], gk = 'tree_' + k + (snow ? '_n' : ''), G = W.res[gk] ||= treeGeo(k, snow);
+      W.res[gk + '_c'] = G.crown; W.res[gk + '_t'] = G.trunk;   // partagées entre les blocs : jamais libérées en route
+      const lt = RS.leafTex ||= ctex(leafCanvas(P, false));
+      if (G.trunk) {
+        const tm = RS['trunk_' + k] ||= std({ color: k === 'palmier' ? '#9a7a52' : k === 'mort' ? '#5a4a40' : P.trk, vertexColors: true, roughness: 1 });
+        parent.add(instanced(G.trunk, tm, L.map(t => [t.x, t.h, t.y, t.a, t.s])));
+      }
+      if (G.crown) {
+        const cm = RS['crown_' + k] ||= swayMat(std({ map: k === 'cactus' ? null : lt, color: k === 'cactus' ? '#5a9a4a' : '#ffffff', vertexColors: true, roughness: 0.85, side: G.double ? T.DoubleSide : T.FrontSide }), G.sway);
+        const im = instanced(G.crown, cm, L.map(t => [t.x, t.h, t.y, t.a, t.s]));
+        L.forEach((t, i) => { const v = 0.84 + t.c * 0.26; col.setRGB(v * (0.94 + t.c * 0.1), v, v * (0.92 + (1 - t.c) * 0.12)); im.setColorAt(i, col); });
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        parent.add(im);
+      }
+    }
+  }
   function buildChunk(W, cx, cy) {
     const m = W.map, g = new T.Group();
     const x0 = cx * CH, y0 = cy * CH, x1 = Math.min(m.w, x0 + CH), y1 = Math.min(m.h, y0 + CH), cw = x1 - x0, chh = y1 - y0;
@@ -207,14 +429,20 @@
       else if ((SOLID.has(ch) && !SKIP_BLOCK.has(ch)) || ch === '7' || ch === '#' || ch === '%') (by[ch] ||= []).push([x, y]);
     }
     const box = W.res.box ||= new T.BoxGeometry(1, 1, 1), rr = rng(hashStr(m.id + ':props' + cx + ',' + cy));
+    const bioC = m.biomeAt ? m.biomeAt(Math.min(m.w - 1, x0 + (CH >> 1)), Math.min(m.h - 1, y0 + (CH >> 1))) : null;
     for (const ch in by) {
       const cells = by[ch];
-      if (ch === 'r' || ch === 'R') { const big = ch === 'R', rm = RS['rock' + ch] ||= std({ color: P.rk, roughness: 0.95, flatShading: true });
-        g.add(instanced(W.res.rockG ||= new T.DodecahedronGeometry(0.5, 0), rm, cells.map(([x, y]) => [x + (rr() - 0.5) * 0.1, big ? 0.38 : 0.18, y, rr() * 6, big ? 1.05 : 0.62, 1, big ? 0.85 : 0.7, 1]))); continue; }
-      if (ch === 'b') { RS.bush ||= std({ map: ctex(leafCanvas(P, cpal === 'neige')), flatShading: true, roughness: 0.9 });
-        g.add(instanced(W.res.bushG ||= new T.IcosahedronGeometry(0.42, 1), RS.bush, cells.map(([x, y]) => [x, 0.34, y, rr() * 6, 1, 1.1, 0.85, 1.1]))); continue; }
-      if (ch === 'F') { const wd = W.res.wood ||= std({ color: '#9a7048', roughness: 0.85 }), isF = (x, y) => m.t[y] && m.t[y][x] === 'F', rails = [];
-        g.add(instanced(W.res.postG ||= new T.BoxGeometry(0.12, 0.62, 0.12), wd, cells.map(([x, y]) => [x, 0.31, y])));
+      if (ch === 'r' || ch === 'R') { const big = ch === 'R', snow = cpal === 'neige' || bioC === 'neige', moss = !snow && !['desert', 'volcan', 'plage'].includes(bioC);
+        const rm = RS.rockM ||= std({ color: P.rk, vertexColors: true, roughness: 0.92 }), col = new T.Color(), sets = [[], [], []];
+        cells.forEach(([x, y]) => sets[Math.floor(rr() * 3)].push([x + (rr() - 0.5) * 0.14, (big ? 0.3 : 0.13) + tileH(m, x, y), y + (rr() - 0.5) * 0.14, rr() * 6, big ? 1.12 : 0.6, 1 + (rr() - 0.5) * 0.2, big ? 1.05 : 0.8, 1 + (rr() - 0.5) * 0.2]));
+        sets.forEach((it, i) => { if (!it.length) return; const im = instanced(geoRes(W, 'rock' + i + (snow ? 'n' : moss ? 'm' : ''), () => rockGeo(i, snow, moss)), rm, it);
+          it.forEach((_, j) => { const v = 0.86 + rr() * 0.22; col.setRGB(v, v * (0.98 + rr() * 0.04), v * (0.95 + rr() * 0.08)); im.setColorAt(j, col); }); if (im.instanceColor) im.instanceColor.needsUpdate = true; g.add(im); });
+        continue; }
+      if (ch === 'b') { const snow = cpal === 'neige' || bioC === 'neige'; RS.bush ||= swayMat(std({ map: ctex(leafCanvas(P, false)), vertexColors: true, roughness: 0.88 }), 0.04);
+        const im = instanced(geoRes(W, 'bush' + (snow ? 'n' : ''), () => bushGeo(snow)), RS.bush, cells.map(([x, y]) => [x + (rr() - 0.5) * 0.1, tileH(m, x, y), y + (rr() - 0.5) * 0.1, rr() * 6, 0.95 + rr() * 0.2, 1.1, 0.95, 1.1])), col = new T.Color();
+        cells.forEach((_, j) => { const v = 0.85 + rr() * 0.25; col.setRGB(v, v, v * (0.9 + rr() * 0.15)); im.setColorAt(j, col); }); if (im.instanceColor) im.instanceColor.needsUpdate = true; g.add(im); continue; }
+      if (ch === 'F') { const wd = W.res.wood ||= std({ color: '#9a7048', roughness: 0.85, vertexColors: false }), isF = (x, y) => m.t[y] && m.t[y][x] === 'F', rails = [];
+        g.add(instanced(W.res.postG ||= (() => { const a = smoothNormals(nonIdx(new T.CylinderGeometry(0.055, 0.065, 0.56, 8, 1, true))), b = nonIdx(new T.ConeGeometry(0.058, 0.1, 8)); b.translate(0, 0.33, 0); b.computeVertexNormals(); return merge([a, b]); })(), wd, cells.map(([x, y]) => [x, 0.28, y, (x * 7 + y) % 6])));
         cells.forEach(([x, y]) => { const hz = isF(x - 1, y) || isF(x + 1, y) || !(isF(x, y - 1) || isF(x, y + 1)); for (const yy of [0.22, 0.44]) rails.push(hz ? [x, yy, y, 0, 1, 1, 0.07, 0.06] : [x, yy, y, 0, 1, 0.06, 0.07, 1]); });
         g.add(instanced(box, wd, rails)); continue; }
       if (ch === 'S') { const M = propMats(W);
@@ -302,16 +530,11 @@
         cells.forEach(([x, y]) => g.add(instanced(box, M.clothes[(x * 3 + y) % M.clothes.length], [[x, 0.74, y, 0.5, 1, 0.3, 0.28, 0.3]]))); continue; }
       if (ch === 'H') { const M = propMats(W);   // rayon : marchandises des deux côtés
         g.add(instanced(box, [M.metalLight, M.metalLight, M.metalLight, M.metalLight, M.goods, M.goods], cells.map(([x, y]) => [x, 0.62, y, 0, 1, 0.96, 1.24, 0.62]))); continue; }
-      const h = BLOCK_H[ch] || 0.6; g.add(instanced(box, blockMats(ch, cpal), cells.map(([x, y]) => [x, h / 2, y, 0, 1, 1, h, 1])));
+      const h = BLOCK_H[ch] || 0.6; g.add(instanced(W.res.bevel ||= bevelBox(0.06), blockMats(ch, cpal), cells.map(([x, y]) => [x, h / 2, y, 0, 1, 1, h, 1])));
     }
     if (trees.length) {
-      const r = rng(hashStr(m.id + cx + ',' + cy)), d = trees.map(([x, y]) => ({ x: x + (r() - 0.5) * 0.2, y: y + (r() - 0.5) * 0.2, s: 0.85 + r() * 0.35, a: r() * 6.28 }));
-      const snow = cpal === 'neige', lt = ctex(leafCanvas(P, snow));
-      RS.leaf ||= [std({ map: lt, flatShading: true, roughness: 0.9 }), std({ map: lt, flatShading: true, roughness: 0.9, color: snow ? '#ffffff' : '#e0f0d0' }), std({ color: P.trk, roughness: 1 })];
-      const ico = W.res.ico ||= new T.IcosahedronGeometry(0.72, 1), trunk = W.res.trunk ||= new T.CylinderGeometry(0.1, 0.15, 0.9, 6);
-      g.add(instanced(trunk, RS.leaf[2], d.map(t => [t.x, 0.45 * t.s, t.y, t.a, t.s])));
-      g.add(instanced(ico, RS.leaf[0], d.map(t => [t.x, 1.2 * t.s, t.y, t.a, t.s * 0.85])));
-      g.add(instanced(ico, RS.leaf[1], d.map(t => [t.x, 1.78 * t.s, t.y, t.a + 1, t.s * 0.55])));
+      const r = rng(hashStr(m.id + cx + ',' + cy)), snow = cpal === 'neige' || bioC === 'neige';
+      addTrees(g, W, trees.map(([x, y]) => ({ x: x + (r() - 0.5) * 0.26, y: y + (r() - 0.5) * 0.26, h: tileH(m, x, y) - 0.02, s: 0.8 + r() * 0.45, a: r() * 6.28, c: r(), k: treeKind(m, x, y, cpal, r()) })), P, snow, RS);
     }
     if (tall.length) {
       RS.blade ||= (() => { const mt = std({ map: ctex(bladeCanvas(P)), side: T.DoubleSide, alphaTest: 0.4, roughness: 0.9 });
@@ -319,7 +542,7 @@
           float sw = (position.y + 0.3) * 0.12; vec4 ip = instanceMatrix[3]; transformed.x += sin(uT*2.0 + ip.x*1.7 + ip.z) * sw;`); }; return mt; })();
       // deux rangées de cartes debout, tournées vers la caméra (effet 2.5D)
       const pg = W.res.pg ||= new T.PlaneGeometry(1.06, 0.66), r = rng(4 + cx * 7 + cy), it = [];
-      tall.forEach(([x, y]) => { it.push([x + (r() - 0.5) * 0.12, 0.3, y - 0.18, 0, 1]); it.push([x + (r() - 0.5) * 0.12, 0.3, y + 0.22, 0, 1]); });
+      tall.forEach(([x, y]) => { const hy = 0.3 + tileH(m, x, y) - 0.035; it.push([x + (r() - 0.5) * 0.12, hy, y - 0.18, 0, 1]); it.push([x + (r() - 0.5) * 0.12, hy, y + 0.22, 0, 1]); });
       g.add(instanced(pg, RS.blade, it, false));
     }
     if (water.length) { const wg = W.res.wg ||= (() => { const q = new T.PlaneGeometry(1, 1); q.rotateX(-Math.PI / 2); return q; })(); g.add(instanced(wg, WATER, water.map(([x, y]) => [x, -0.09, y]), false, false)); }
@@ -339,23 +562,412 @@
   }
   // Bâtiment : façade (murs + fenêtres du dessin 2D), vrai toit à deux pans couvert des tuiles du dessin,
   // fenêtres lumineuses la nuit, débord de toit et soubassement
+  /* ---------- Bâtiments : détails en relief ----------
+     La façade dessinée reste la même, mais on lui ajoute du volume :
+     soubassement en pierre, poteaux d'angle, appuis et linteaux autour des vraies
+     fenêtres (repérées sur le dessin), volets, toit épais avec faîtage, rives et
+     gouttière, cheminée, auvent et lanternes à la porte ; bandeaux d'étage,
+     marquise et équipements de toit pour les grands bâtiments. */
+  function avgColor(cv) {
+    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < d.length; i += 16) { if (d[i + 3] < 200) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+    n = n || 1; const h = v => Math.round(v / n).toString(16).padStart(2, '0'); return '#' + h(r) + h(g) + h(b);
+  }
+  function stoneCanvas() {
+    const c = mkCanvas(64, 32), x = c.getContext('2d'), r = rng(12); x.fillStyle = '#8a8478'; x.fillRect(0, 0, 64, 32);
+    for (let row = 0; row < 4; row++) { let xx = -(row % 2) * 6; while (xx < 64) { const w = 9 + Math.floor(r() * 8), v = 120 + Math.floor(r() * 50); x.fillStyle = `rgb(${v},${v - 6},${v - 16})`; x.fillRect(xx + 1, row * 8 + 1, w - 1, 7); xx += w; } }
+    return c;
+  }
+  function brickCanvas() {
+    const c = mkCanvas(32, 32), x = c.getContext('2d'), r = rng(13); x.fillStyle = '#d8c8b0'; x.fillRect(0, 0, 32, 32);
+    for (let row = 0; row < 8; row++) for (let k = -1; k < 4; k++) { const v = r(); x.fillStyle = v < 0.3 ? '#9a4a3a' : v < 0.7 ? '#b05a42' : '#8a4234'; x.fillRect(k * 10 + (row % 2) * 5 + 1, row * 4 + 1, 9, 3); }
+    return c;
+  }
+  function shutterCanvas(col) {
+    const c = mkCanvas(16, 32), x = c.getContext('2d'); x.fillStyle = col; x.fillRect(0, 0, 16, 32);
+    x.fillStyle = 'rgba(0,0,0,.25)'; for (let y = 3; y < 30; y += 3) x.fillRect(2, y, 12, 1);
+    x.strokeStyle = 'rgba(0,0,0,.35)'; x.strokeRect(0.5, 0.5, 15, 31); return c;
+  }
+  // vitres de la façade : zones connexes du masque d'émission, regroupées par fenêtre
+  function findWindows(od) {
+    const W0 = od.width, H0 = od.height, st = 2, gw = Math.floor(W0 / st), gh = Math.floor(H0 / st);
+    const on = (x, y) => od.data[((y * st) * W0 + x * st) * 4] > 128, seen = new Uint8Array(gw * gh); let out = [];
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      if (seen[y * gw + x] || !on(x, y)) continue;
+      let x0 = x, x1 = x, y0 = y, y1 = y; const q = [[x, y]]; seen[y * gw + x] = 1;
+      while (q.length) { const [a, c] = q.pop(); if (a < x0) x0 = a; if (a > x1) x1 = a; if (c < y0) y0 = c; if (c > y1) y1 = c;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = a + dx, ny = c + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh || seen[ny * gw + nx] || !on(nx, ny)) continue; seen[ny * gw + nx] = 1; q.push([nx, ny]); } }
+      out.push([x0, y0, x1 + 1, y1 + 1]);
+    }
+    // les carreaux d'une même fenêtre (séparés par des croisillons) ne font qu'un
+    let merged = true;
+    while (merged) { merged = false;
+      for (let i = 0; i < out.length && !merged; i++) for (let j = i + 1; j < out.length && !merged; j++) { const A = out[i], B = out[j];
+        if (A[0] <= B[2] + 3 && B[0] <= A[2] + 3 && A[1] <= B[3] + 3 && B[1] <= A[3] + 3) { out[i] = [Math.min(A[0], B[0]), Math.min(A[1], B[1]), Math.max(A[2], B[2]), Math.max(A[3], B[3])]; out.splice(j, 1); merged = true; } } }
+    return out.filter(([a, b, c, d]) => c - a >= 3 && d - b >= 3).map(([a, b, c, d]) => ({ x0: a / gw, x1: c / gw, y0: b / gh, y1: d / gh }));
+  }
+  /* ---------- Matières réalistes : murs selon la ville, tuiles en relief, vitres ---------- */
+  const WALL_STYLES = {
+    neige: ['bois', 'pierre', 'bois'], desert: ['crepi', 'crepi', 'pierre'], plage: ['crepi', 'bois', 'crepi'],
+    volcan: ['pierre', 'brique'], montagne: ['pierre', 'bois', 'pierre', 'crepi'], marais: ['bois', 'colombage'], jungle: ['bois', 'crepi'], def: ['crepi', 'colombage', 'brique', 'pierre', 'bois', 'crepi']
+  };
+  const CREPI = { def: ['#efe6d2', '#f2dcc4', '#e8e0cc', '#f0e4c0', '#e6d8d0'], desert: ['#e8cfa0', '#e2c08a', '#eed8b0'], plage: ['#f6f2ea', '#eef4f2', '#f4ecdc'] };
+  const BOIS = { def: ['#a86a4a', '#8a6a4a', '#6a7a8a', '#9a5a4a', '#c8b89a'], neige: ['#8a4a3a', '#6a5040', '#4a5a6a'], plage: ['#a8c8d8', '#e8d8b8', '#b8d8c0'] };
+  function wallStyle(b, m) {
+    const pal = (m.palAt ? m.palAt(b.x, b.y) : m.pal) || 'def', h = hashStr((m.id || '') + ':' + b.x + ',' + b.y);
+    const list = WALL_STYLES[pal] || WALL_STYLES.def, kind = list[h % list.length];
+    const pick = (o) => { const l = o[pal] || o.def; return l[(h >>> 4) % l.length]; };
+    return { kind, col: kind === 'crepi' || kind === 'colombage' ? pick(CREPI) : kind === 'bois' ? pick(BOIS) : null, seed: h, dark: pal === 'volcan' };
+  }
+  // motif de mur dessiné en unités du monde (sx, sy : pixels par unité) ; renvoie couleur et relief
+  function wallPattern(w, h, sx, sy, st, Hw, Wu) {
+    const C = mkCanvas(w, h), c = C.getContext('2d'), Hc = mkCanvas(w, h), hc = Hc.getContext('2d'), r = rng(st.seed + 5);
+    const R = (x, y, ww, hh, col, hv) => { c.fillStyle = col; c.fillRect(x * sx, h - (y + hh) * sy, ww * sx, hh * sy); if (hv != null) { hc.fillStyle = `rgb(${hv},${hv},${hv})`; hc.fillRect(x * sx, h - (y + hh) * sy, ww * sx, hh * sy); } };
+    const vary = (hex, k) => { const [a, b2, d] = hex2rgb(hex), f = 1 + (r() - 0.5) * k; return `rgb(${Math.min(255, a * f) | 0},${Math.min(255, b2 * f) | 0},${Math.min(255, d * f) | 0})`; };
+    const speck = (n, a) => { for (let i = 0; i < n; i++) { const v = r() < 0.5 ? 0 : 255; c.fillStyle = `rgba(${v},${v},${v},${a * r()})`; const s2 = 1 + r() * 1.6; c.fillRect(r() * w, r() * h, s2, s2); } };
+    hc.fillStyle = '#808080'; hc.fillRect(0, 0, w, h);
+    if (st.kind === 'brique') {
+      R(0, 0, Wu, Hw, '#cfc6b8', 70); const bh = 0.075, bl = 0.22;
+      for (let y = 0, row = 0; y < Hw; y += bh, row++) for (let x = -(row % 2) * bl / 2; x < Wu; x += bl) { const v = r(); R(x + 0.008, y + 0.008, bl - 0.016, bh - 0.016, vary(v < 0.25 ? '#8e4434' : v < 0.7 ? '#a8533e' : '#b8664a', 0.18), 150 + (r() * 40 | 0)); }
+      speck(w * h / 40, 0.12);
+    } else if (st.kind === 'pierre') {
+      R(0, 0, Wu, Hw, st.dark ? '#4a4448' : '#c8c0b0', 60);
+      for (let y = 0; y < Hw;) { const ch = 0.16 + r() * 0.1; for (let x = -r() * 0.3; x < Wu;) { const cw2 = 0.22 + r() * 0.32, base = st.dark ? ['#5e585c', '#6a6266', '#545056'] : ['#a8a090', '#b8ae9a', '#9a9488', '#c0b6a2', '#8e8a80'];
+        R(x + 0.012, y + 0.012, cw2 - 0.024, ch - 0.024, vary(base[(r() * base.length) | 0], 0.16), 140 + (r() * 70 | 0)); x += cw2; } y += ch; }
+      speck(w * h / 25, 0.18);
+    } else if (st.kind === 'appareil') {
+      // pierre de taille : grands blocs réguliers, joints fins
+      R(0, 0, Wu, Hw, dhex(st.col, 0.2), 70); const bh = 0.3, bl = 0.62;
+      for (let y = 0, row = 0; y < Hw; y += bh, row++) for (let x = -(row % 2) * bl / 2; x < Wu; x += bl) R(x + 0.01, y + 0.01, bl - 0.02, bh - 0.02, vary(st.col, 0.06), 160 + (r() * 20 | 0));
+      speck(w * h / 30, 0.08);
+      if (st.gold) { R(0, Hw - 0.12, Wu, 0.06, '#c9a845', 200); R(0, 0.3, Wu, 0.05, '#c9a845', 200); }
+    } else if (st.kind === 'bois') {
+      const ph = 0.14; R(0, 0, Wu, Hw, dhex(st.col, 0.3), 60);
+      for (let y = 0; y < Hw; y += ph) { const col = vary(st.col, 0.08); R(0, y, Wu, ph, col);
+        const gy0 = h - (y + ph) * sy, gy1 = h - y * sy, gr = hc.createLinearGradient(0, gy0, 0, gy1); gr.addColorStop(0, '#606060'); gr.addColorStop(0.85, '#d0d0d0'); gr.addColorStop(1, '#303030'); hc.fillStyle = gr; hc.fillRect(0, gy0, w, gy1 - gy0);
+        c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(0, gy1 - Math.max(1, sy * 0.018), w, Math.max(1, sy * 0.018));
+        for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(r() * w, gy0 + r() * (gy1 - gy0), 10 + r() * 40, 1); } }
+      for (let x = 1.6 + r(); x < Wu; x += 1.6 + r() * 0.8) R(x, 0, 0.012, Hw, 'rgba(0,0,0,.25)');
+    } else {
+      // crépi, et colombages posés dessus
+      R(0, 0, Wu, Hw, st.col, 128);
+      for (let i = 0; i < 18; i++) { const x = r() * w, y = r() * h, rr = 10 + r() * 40, g2 = c.createRadialGradient(x, y, 0, x, y, rr); g2.addColorStop(0, `rgba(${r() < 0.5 ? '120,100,80' : '255,255,255'},${0.05 + r() * 0.05})`); g2.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g2; c.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+      speck(w * h / 10, 0.07);
+      for (let i = 0; i < w * h / 30; i++) { const v = 118 + (r() * 22 | 0), s3 = 2 + r() * 3; hc.fillStyle = `rgba(${v},${v},${v},.5)`; hc.beginPath(); hc.arc(r() * w, r() * h, s3, 0, 7); hc.fill(); }
+      if (st.kind === 'colombage') {
+        const beam = '#5a3e2a', bw2 = 0.09, B2 = (x, y, ww, hh) => R(x, y, ww, hh, vary(beam, 0.12), 190);
+        B2(0, 0.26, Wu, bw2); B2(0, Hw - bw2, Wu, bw2); if (Hw > 1.5) B2(0, Hw * 0.52, Wu, bw2 * 0.9);
+        const posts = Math.max(2, Math.round(Wu / 1.1)); for (let k = 0; k <= posts; k++) B2(k * (Wu - bw2) / posts, 0.26, bw2, Hw - 0.26);
+        c.save(); c.lineWidth = bw2 * sx * 0.9; c.lineCap = 'butt'; hc.save(); hc.lineWidth = c.lineWidth;
+        for (let k = 0; k < posts; k++) if ((k + st.seed) % 2 === 0) { const xa = k * (Wu - bw2) / posts + bw2, xb = (k + 1) * (Wu - bw2) / posts, ya = 0.3, yb = Math.min(Hw - bw2, Hw > 1.5 ? Hw * 0.52 : Hw - bw2);
+          for (const [cc, col] of [[c, vary(beam, 0.1)], [hc, '#bebebe']]) { cc.strokeStyle = col; cc.beginPath(); if (k % 4 === 0) { cc.moveTo(xa * sx, h - ya * sy); cc.lineTo(xb * sx, h - yb * sy); } else { cc.moveTo(xb * sx, h - ya * sy); cc.lineTo(xa * sx, h - yb * sy); } cc.stroke(); } }
+        c.restore(); hc.restore();
+      }
+    }
+    // salissures au pied du mur et ombre sous le toit
+    const gd = c.createLinearGradient(0, h, 0, h - 0.5 * sy); gd.addColorStop(0, 'rgba(60,50,40,.3)'); gd.addColorStop(1, 'rgba(60,50,40,0)'); c.fillStyle = gd; c.fillRect(0, h - 0.5 * sy, w, 0.5 * sy);
+    const gt = c.createLinearGradient(0, 0, 0, 0.35 * sy); gt.addColorStop(0, 'rgba(0,0,0,.28)'); gt.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = gt; c.fillRect(0, 0, w, 0.35 * sy);
+    return { C, Hc };
+  }
+  // façade : le dessin d'origine (fenêtres, porte) sur le nouveau mur ; seules les zones de mur clair sont remplacées
+  function restyleFacade(wallC, st, bw, Hw) {
+    const k = 2, w = wallC.width * k, h = wallC.height * k, F = mkCanvas(w, h), f = F.getContext('2d'); f.imageSmoothingEnabled = false; f.drawImage(wallC, 0, 0, w, h);
+    const { C, Hc } = wallPattern(w, h, w / bw, h / Hw, st, Hw, bw), src = f.getImageData(0, 0, w, h), pat = C.getContext('2d').getImageData(0, 0, w, h), hp = Hc.getContext('2d').getImageData(0, 0, w, h), D = src.data;
+    for (let i = 0; i < D.length; i += 4) { const r2 = D[i], g2 = D[i + 1], b2 = D[i + 2], mx = Math.max(r2, g2, b2), mn = Math.min(r2, g2, b2);
+      const wall = D[i + 3] > 200 && mn > 168 && mx - mn < 52 && !(b2 > r2 + 30);
+      if (wall) { D[i] = pat.data[i]; D[i + 1] = pat.data[i + 1]; D[i + 2] = pat.data[i + 2]; } else { hp.data[i] = hp.data[i + 1] = hp.data[i + 2] = 150; } }
+    const Hraw = mkCanvas(w, h); Hraw.getContext('2d').drawImage(Hc, 0, 0);
+    f.putImageData(src, 0, 0); Hc.getContext('2d').putImageData(hp, 0, 0);
+    return { F, B: Hc, side: C, sideB: Hraw };
+  }
+  // tuiles en relief (canal ou ardoise) sur un pan : rangées qui se chevauchent, teinte de chaque tuile un peu différente
+  function roofTiles(D, colHex, kind, seed) {
+    const pos = [], col = [], r = rng(seed), base = hex2rgb(colHex).map(v => v / 255);
+    const slope = (back) => { const z0 = back ? D.Bk : D.F, dz = D.Z - z0, dy = D.Y1 - D.Y0, len = Math.hypot(dz, dy), ny = Math.abs(dz) / len, nz = (back ? -1 : 1) * dy / len;
+      const P = (x, t, o) => [x, D.Y0 + dy * t + ny * o, z0 + dz * t + nz * o];
+      const rows = Math.max(4, Math.round(len / (kind === 'ardoise' ? 0.17 : 0.21))), tw = kind === 'ardoise' ? 0.24 : 0.2, nt = Math.max(3, Math.round((D.R - D.L) / tw)), tws = (D.R - D.L) / nt, seg = kind === 'ardoise' ? 1 : 3, lift = kind === 'ardoise' ? 0.025 : 0.045;
+      for (let row = 0; row < rows; row++) { const t0 = row / rows, t1 = Math.min(1, (row + 1.25) / rows), off = (row % 2) * 0.5;
+        for (let k = -1; k < nt; k++) { const xa = Math.max(D.L, D.L + (k + off) * tws), xb = Math.min(D.R, D.L + (k + 1 + off) * tws); if (xb - xa < 0.01) continue;
+          const v = 0.82 + r() * 0.3, tint = [v * (0.97 + r() * 0.06), v, v * (0.95 + r() * 0.08)], eave = 0.78 + 0.22 * Math.min(1, t0 * 3), gap = kind === 'ardoise' ? 0.008 : 0, tl = (r() - 0.5) * 0.012;
+          const cv = (u, up) => { const s2 = eave * (up ? 1.0 : 0.82); return [base[0] * tint[0] * s2, base[1] * tint[1] * s2, base[2] * tint[2] * s2]; };
+          for (let sg = 0; sg < seg; sg++) { const ua = sg / seg, ub = (sg + 1) / seg, x0 = xa + gap + (xb - xa - 2 * gap) * ua, x1 = xa + gap + (xb - xa - 2 * gap) * ub;
+            const bump = u => (kind === 'ardoise' ? 0 : 0.05 * Math.sin(Math.PI * u)), oa = 0.012 + bump(ua), ob = 0.012 + bump(ub);
+            const A = P(x0, t0, oa + lift + tl), B2 = P(x1, t0, ob + lift + tl), C2 = P(x1, t1, ob), E = P(x0, t1, oa);
+            const ca = cv(ua, 0), cb = cv(ub, 0), cc = cv(ub, 1), ce = cv(ua, 1);
+            const quad = (a, b3, c3, d, q1, q2, q3, q4) => { if (back) { pos.push(...a, ...c3, ...b3, ...a, ...d, ...c3); col.push(...q1, ...q3, ...q2, ...q1, ...q4, ...q3); } else { pos.push(...a, ...b3, ...c3, ...a, ...c3, ...d); col.push(...q1, ...q2, ...q3, ...q1, ...q3, ...q4); } };
+            quad(A, B2, C2, E, ca, cb, cc, ce);
+            // tranche de la tuile (bord bas), plus sombre
+            const A0 = P(x0, t0, 0.012 + bump(ua) * 0.3), B0 = P(x1, t0, 0.012 + bump(ub) * 0.3), dk = ca.map(v2 => v2 * 0.45);
+            quad(A0, B0, B2, A, dk, dk, dk, dk);
+          } } } };
+    slope(false); slope(true);
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+  }
+  let ENV = null;
+  function envMap() {
+    if (ENV || !R) return ENV;
+    const c = mkCanvas(256, 128), x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0, '#6a9ad8'); g.addColorStop(0.42, '#cfe4f4'); g.addColorStop(0.5, '#f4f0e8'); g.addColorStop(0.56, '#8a9a7a'); g.addColorStop(1, '#4a5040'); x.fillStyle = g; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = 'rgba(255,255,255,.7)'; for (let i = 0; i < 9; i++) { x.beginPath(); x.ellipse(i * 30 + 10, 22 + (i % 3) * 8, 18, 5, 0, 0, 7); x.fill(); }
+    const t = new T.CanvasTexture(c); t.mapping = T.EquirectangularReflectionMapping; t.encoding = T.sRGBEncoding;
+    const pm = new T.PMREMGenerator(R); ENV = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); return ENV;
+  }
+  function detailKit(W, g) {
+    const M = W.res.detM ||= {}, mat = (k, o) => (M[k] ||= std(o)), bx = W.res.bevel ||= bevelBox(0.06), box = W.res.box ||= new T.BoxGeometry(1, 1, 1);
+    const add = (geo, m, sx, sy, sz, x, y, z, ry = 0, rz = 0, rx = 0, cast = true) => { const o = new T.Mesh(geo, m); o.scale.set(sx, sy, sz); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = cast; o.receiveShadow = true; g.add(o); return o; };
+    const lantern = () => { const L = M.lantern ||= std({ color: '#fff4d0', emissive: '#ffc46a', emissiveIntensity: 0.3, transparent: true, opacity: 0.95 }); if (!W.lampHeads.includes(L)) W.lampHeads.push(L); return L; };
+    return { mat, bx, box, add, lantern, cyl: W.res.cylG ||= new T.CylinderGeometry(0.5, 0.5, 1, 12) };
+  }
+  function houseDetails(b, W, g, D) {
+    const { mat, bx, box, add, lantern, cyl } = detailKit(W, g), R2 = rng(hashStr('maison' + b.x + ',' + b.y));
+    const bw = b.w - 0.06, fx = D.cxm - bw / 2, house = !['gym', 'league', 'center', 'shop', 'mart'].includes(b.kind);
+    const roofCol = avgColor(D.roofC), rdark = mat('rd' + roofCol, { color: dhex(roofCol, 0.35), roughness: 0.8 }), post = mat('post' + D.wall, { color: dhex(D.wall, 0.32), roughness: 0.85 });
+    // soubassement de pierre et poteaux d'angle
+    add(bx, mat('stone', { map: ctex(stoneCanvas()), roughness: 0.95 }), bw + 0.12, 0.26, D.depth + 0.12, D.cxm, 0.13, D.zb + D.depth / 2);
+    for (const px of [fx + 0.06, fx + bw - 0.06]) for (const pz of [D.zf, D.zb]) add(bx, post, 0.14, D.Hw, 0.14, px, D.Hw / 2, pz);
+    // fenêtres : appui, linteau, volets
+    const sill = mat('sill', { color: '#ece4d4', roughness: 0.8 }), sc = ['#3a6a8a', '#5a8a4a', '#8a4a3a', '#6a5a8a', '#2f4f6f'][hashStr(b.kind + b.x + b.y) % 5];
+    const shut = mat('shut' + sc, { map: ctex(shutterCanvas(sc)), roughness: 0.8 });
+    const trimC = D.st && D.st.kind === 'bois' ? '#f4f0e6' : D.st && D.st.kind === 'colombage' ? '#5a3e2a' : '#f0ebe0', trim = mat('trim' + trimC, { color: trimC, roughness: 0.6 });
+    const glass = mat('glass', { color: '#20303e', metalness: 0.9, roughness: 0.06, envMap: envMap(), envMapIntensity: 1.2, transparent: true, opacity: 0.5, depthWrite: false });
+    W.glass ||= []; if (!W.glass.includes(glass)) W.glass.push(glass);
+    for (const w of findWindows(D.od)) {
+      const x0 = fx + w.x0 * bw, x1 = fx + w.x1 * bw, yt = D.Hw * (1 - w.y0), yb = D.Hw * (1 - w.y1), ww = x1 - x0, cx = (x0 + x1) / 2, wh = yt - yb, cy = (yt + yb) / 2;
+      if (yb < 0.2 || ww > 2.4 || wh < 0.08) continue;
+      add(bx, sill, ww + 0.16, 0.06, 0.16, cx, yb - 0.04, D.zf + 0.07);
+      add(box, sill, ww + 0.12, 0.06, 0.07, cx, yt + 0.035, D.zf + 0.035, 0, 0, 0, false);
+      // embrasure : cadre en relief, croisillons, vitre qui reflète le ciel
+      const ft = 0.045, fd = 0.05;
+      add(box, trim, ft, wh + ft, fd, x0 - ft / 2 + 0.01, cy, D.zf + fd / 2, 0, 0, 0, false); add(box, trim, ft, wh + ft, fd, x1 + ft / 2 - 0.01, cy, D.zf + fd / 2, 0, 0, 0, false);
+      add(box, trim, ww, 0.03, 0.02, cx, cy, D.zf + 0.02, 0, 0, 0, false); add(box, trim, 0.025, wh, 0.02, cx, cy, D.zf + 0.02, 0, 0, 0, false);
+      add(W.res.planeG ||= new T.PlaneGeometry(1, 1), glass, ww, wh, 1, cx, cy, D.zf + 0.012, 0, 0, 0, false);
+      if (house && ww < 0.9) { const sw = Math.min(0.24, ww * 0.5), sh = yt - yb; for (const sx of [x0 - sw / 2 - 0.02, x1 + sw / 2 + 0.02]) add(box, shut, sw, sh, 0.03, sx, (yt + yb) / 2, D.zf + 0.025, 0, 0, 0, false); }
+    }
+    // toit : épaisseur, faîtage, rives, gouttière
+    for (const zz of [D.F, D.Bk]) add(box, rdark, D.R - D.L, 0.1, 0.08, (D.L + D.R) / 2, D.Y0 - 0.04, zz);
+    add(cyl, rdark, 0.15, D.R - D.L + 0.04, 0.15, (D.L + D.R) / 2, D.Y1 + 0.02, D.Z, 0, Math.PI / 2);
+    const sl = Math.hypot(D.F - D.Z, D.Y1 - D.Y0), ang = Math.atan2(D.Y1 - D.Y0, D.F - D.Z);
+    for (const xx of [D.L, D.R]) { add(box, rdark, 0.08, 0.1, sl, xx, (D.Y0 + D.Y1) / 2, (D.F + D.Z) / 2, 0, 0, ang); add(box, rdark, 0.08, 0.1, sl, xx, (D.Y0 + D.Y1) / 2, (D.Bk + D.Z) / 2, 0, 0, -ang); }
+    const metal = mat('gutter', { color: '#8a8e96', metalness: 0.5, roughness: 0.4 });
+    add(cyl, metal, 0.07, D.R - D.L, 0.07, (D.L + D.R) / 2, D.Y0 - 0.12, D.F + 0.02, 0, Math.PI / 2, 0, false);
+    add(cyl, metal, 0.06, D.Y0, 0.06, fx + bw + 0.04, D.Y0 / 2, D.zf + 0.05, 0, 0, 0, false);
+    // cheminée de briques sur le pan arrière
+    if (house && R2() < 0.75) {
+      const cx = D.L + 0.7 + R2() * Math.max(0.1, D.R - D.L - 1.4), cz = D.Z - 0.4 * (D.Z - D.Bk), ry = D.Y0 + (D.Y1 - D.Y0) * (cz - D.Bk) / (D.Z - D.Bk);
+      const brick = mat('brick', { map: ctex(brickCanvas()), bumpMap: ctex(brickCanvas()), bumpScale: 0.6, roughness: 0.9 }), capM = mat('cap', { color: '#6a625a', roughness: 0.85 });
+      add(box, brick, 0.34, 1.0, 0.34, cx, ry + 0.25, cz);
+      add(box, brick, 0.42, 0.1, 0.42, cx, ry + 0.72, cz); add(box, brick, 0.38, 0.08, 0.38, cx, ry + 0.8, cz);
+      add(box, capM, 0.44, 0.04, 0.44, cx, ry + 0.86, cz);
+      add(box, mat('flash', { color: '#4a4e56', metalness: 0.5, roughness: 0.5 }), 0.4, 0.05, 0.42, cx, ry + 0.02, cz, 0, 0, 0, false);
+      const pot = W.res.potG ||= (() => { const pts = [[0.07, 0], [0.075, 0.12], [0.06, 0.16], [0.07, 0.2], [0.05, 0.2]].map(([a, b2]) => new T.Vector2(a, b2)); return new T.LatheGeometry(pts, 12); })();
+      const potM = mat('pot', { color: '#b0603e', roughness: 0.8, side: T.DoubleSide });
+      add(pot, potM, 1, 1, 1, cx - 0.08, ry + 0.88, cz); add(pot, potM, 0.9, 0.85, 0.9, cx + 0.09, ry + 0.88, cz + 0.02);
+    }
+    // porte : auvent sur consoles et deux lanternes
+    const doorTop = Math.min(D.Hw * 0.85, D.Hw * TS / D.wallHpx + 0.04);
+    const HV = D.HV || {}, plainAwning = !HV.veranda && !['shop', 'center', 'gym', 'league'].includes(b.kind);
+    if (plainAwning) { add(box, rdark, 1.25, 0.06, 0.55, b.door[0], doorTop + 0.14, D.zf + 0.27, 0, 0, 0.28);
+      for (const s of [-0.5, 0.5]) add(box, post, 0.05, 0.22, 0.05, b.door[0] + s, doorTop + 0.02, D.zf + 0.12, 0, 0, -0.6, false); }
+    for (const s of [-0.72, 0.72]) { add(box, mat('lampF', { color: '#2c2c34', metalness: 0.6, roughness: 0.4 }), 0.13, 0.04, 0.13, b.door[0] + s, doorTop + 0.02, D.zf + 0.07, 0, 0, 0, false);
+      add(box, lantern(), 0.1, 0.16, 0.1, b.door[0] + s, doorTop - 0.08, D.zf + 0.07, 0, 0, 0, false); }
+    // encadrement de porte
+    for (const s of [-0.36, 0.36]) add(box, trim, 0.07, doorTop + 0.02, 0.06, b.door[0] + s, (doorTop + 0.02) / 2, D.zf + 0.03, 0, 0, 0, false);
+    add(box, trim, 0.8, 0.08, 0.07, b.door[0], doorTop + 0.04, D.zf + 0.035, 0, 0, 0, false);
+    // emblème du toit (centre, boutique, labo...) : médaillon posé sur les tuiles
+    if (D.tiled && ['center', 'shop', 'lab', 'gym', 'league'].includes(b.kind)) {
+      const S2 = D.roofC.width / b.w / TS, ex = D.roofC.width / 2, ey = D.roofPx * 0.45 * S2, rr = 9 * S2, ec = mkCanvas(64, 64), e2 = ec.getContext('2d');
+      e2.beginPath(); e2.arc(32, 32, 31, 0, 7); e2.clip(); e2.drawImage(D.roofC, ex - rr, ey - rr, rr * 2, rr * 2, 0, 0, 64, 64);
+      e2.lineWidth = 3; e2.strokeStyle = 'rgba(40,30,30,.6)'; e2.beginPath(); e2.arc(32, 32, 30, 0, 7); e2.stroke();
+      const t = 0.55, dz = D.Z - D.F, dy = D.Y1 - D.Y0, len = Math.hypot(dz, dy), ny = -dz / len, nz = dy / len;
+      add(W.res.discG ||= new T.CircleGeometry(0.5, 28), std({ map: ctex(ec), transparent: true, roughness: 0.5 }), 0.8, 0.8, 1, D.cxm, D.Y0 + dy * t + ny * 0.1, D.F + dz * t + nz * 0.1, 0, 0, -Math.asin(ny), false);
+    }
+    try { moreDetails(b, W, g, D, doorTop, { mat, bx, box, add, cyl, trim, rdark, post, glass, R2, fx, bw }); } catch (e) { console.warn('détails +', e); }
+    // arènes et Ligue : colonnes de part et d'autre de l'entrée
+    if (b.kind === 'gym' || b.kind === 'league') {
+      const col = mat('column', { color: '#ece6dc', roughness: 0.55 });
+      for (const s of [-0.95, 0.95]) { add(cyl, col, 0.24, D.Hw * 0.95, 0.24, b.door[0] + s, D.Hw * 0.475, D.zf + 0.2); add(bx, col, 0.34, 0.1, 0.34, b.door[0] + s, D.Hw * 0.95 + 0.05, D.zf + 0.2); add(bx, col, 0.34, 0.1, 0.34, b.door[0] + s, 0.05, D.zf + 0.2); }
+    }
+  }
+  // formes des maisons (étage, lucarnes, véranda) et signes des bâtiments publics
+  function moreDetails(b, W, g, D, doorTop, K) {
+    const { mat, bx, box, add, cyl, trim, rdark, post, glass, R2, fx, bw } = K, HV = D.HV || {}, wood = mat('deck', { color: '#9a7452', roughness: 0.85 });
+    const tileM = mat('tileFlat' + D.roofCol, { color: D.roofCol, roughness: 0.8 });
+    if (HV.etage) add(box, mat('band', { color: '#ece4d4', roughness: 0.7 }), bw + 0.06, 0.07, 0.09, D.cxm, D.Hw * HV.band - 0.02, D.zf + 0.045, 0, 0, 0, false);
+    // lucarnes sur le pan avant : petit mur, fenêtre, toit à deux pans
+    if (HV.lucarnes) {
+      const dz = D.Z - D.F, dy = D.Y1 - D.Y0, n = bw > 4.5 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const x = n === 1 ? D.cxm + 0.9 : D.cxm + (k ? 1.3 : -1.3), t0 = 0.22, zd = D.F + dz * t0, yb = D.Y0 + dy * t0, hh = 0.62, tt = Math.min(0.95, t0 + hh / dy), zt = D.F + dz * tt, dd = zd - zt + 0.05;
+        add(box, D.side, 0.78, hh + 0.12, dd, x, yb + (hh - 0.12) / 2, zd - dd / 2);
+        const pr = W.res.prism3 ||= (() => { const c = new T.CylinderGeometry(0.5, 0.5, 1, 3, 1); c.rotateX(Math.PI / 2); c.rotateZ(Math.PI); c.translate(0, 0.25, 0); return c; })();
+        add(pr, tileM, 1.08, 0.62, dd + 0.12, x, yb + hh - 0.01, zd - dd / 2 + 0.06);
+        add(box, rdark, 0.07, 0.07, dd + 0.14, x, yb + hh + 0.45, zd - dd / 2 + 0.06, 0, 0, Math.PI / 4);
+        const ww = 0.42, wh = 0.38, cy = yb + 0.34;
+        add(W.res.planeG ||= new T.PlaneGeometry(1, 1), glass, ww, wh, 1, x, cy, zd + 0.004, 0, 0, 0, false);
+        for (const s of [-1, 1]) add(box, trim, 0.05, wh + 0.05, 0.05, x + s * (ww / 2 + 0.02), cy, zd + 0.02, 0, 0, 0, false);
+        add(box, trim, ww + 0.1, 0.05, 0.05, x, cy + wh / 2 + 0.02, zd + 0.02, 0, 0, 0, false); add(box, trim, ww + 0.14, 0.05, 0.1, x, cy - wh / 2 - 0.02, zd + 0.04, 0, 0, 0, false);
+        add(box, trim, 0.025, wh, 0.02, x, cy, zd + 0.012, 0, 0, 0, false);
+      }
+    }
+    // véranda : plancher, poteaux, garde-corps, appentis
+    if (HV.veranda) {
+      const L = D.cxm - bw / 2 + 0.15, Rr = D.cxm + bw / 2 - 0.15, dep = 0.85, zz = D.zf + dep, top = Math.min(D.Hw * 0.92, doorTop + 0.42);
+      add(bx, wood, Rr - L + 0.1, 0.1, dep, (L + Rr) / 2, 0.05, D.zf + dep / 2);
+      const posts = [L, Rr]; for (let x = L + 1.1; x < Rr - 0.5; x += 1.1) if (Math.abs(x - b.door[0]) > 0.55) posts.push(x);
+      [b.door[0] - 0.5, b.door[0] + 0.5].forEach(x => posts.push(x));
+      const pm = mat('vpost', { color: '#f2eee4', roughness: 0.7 });
+      posts.forEach(x => add(box, pm, 0.08, top - 0.02, 0.08, x, top / 2, zz - 0.06));
+      const sp = posts.slice().sort((a, c) => a - c);
+      for (let i = 0; i < sp.length - 1; i++) { const a = sp[i], c = sp[i + 1]; if (a < b.door[0] && c > b.door[0]) continue;
+        add(box, pm, c - a, 0.05, 0.05, (a + c) / 2, 0.48, zz - 0.06, 0, 0, 0, false);
+        for (let x = a + 0.14; x < c - 0.08; x += 0.14) add(box, pm, 0.025, 0.36, 0.025, x, 0.29, zz - 0.06, 0, 0, 0, false); }
+      const ang = Math.atan2(0.22, dep + 0.15); add(box, tileM, Rr - L + 0.3, 0.06, dep + 0.25, (L + Rr) / 2, top + 0.13, D.zf + dep / 2 + 0.05, 0, 0, ang);
+      add(box, rdark, Rr - L + 0.32, 0.1, 0.04, (L + Rr) / 2, top + 0.02, zz + 0.12, 0, 0, 0, false);
+    }
+    // boutique : store rayé à lambrequin festonné et enseigne
+    if (b.kind === 'shop') {
+      const sc = mkCanvas(64, 32), x2 = sc.getContext('2d'); for (let i = 0; i < 8; i++) { x2.fillStyle = i % 2 ? '#fbf7ee' : D.roofCol; x2.fillRect(i * 8, 0, 8, 32); }
+      const stripe = mat('stripe' + D.roofCol, { map: ctex(sc), roughness: 0.9, side: T.DoubleSide });
+      const wdt = Math.min(bw - 0.4, 3.2), ang = 0.5;
+      add(box, stripe, wdt, 0.03, 0.8, b.door[0], doorTop + 0.22, D.zf + 0.36, 0, 0, ang);
+      const val = W.res.valG ||= (() => { const sh = new T.Shape(); sh.moveTo(0, 0); for (let i = 0; i <= 16; i++) { const x = i / 16; sh.lineTo(x, 0); } sh.lineTo(1, -0.1); for (let i = 16; i >= 0; i--) { const x = i / 16; sh.quadraticCurveTo(x + 1 / 32, -0.22, x, -0.1); } sh.lineTo(0, 0);
+        const gg = new T.ShapeGeometry(sh); gg.translate(-0.5, 0, 0); return gg; })();
+      add(val, stripe, wdt, 1, 1, b.door[0], doorTop + 0.03, D.zf + 0.72, 0, 0, 0, false);
+      const sgn = mkCanvas(128, 32), s2 = sgn.getContext('2d'); s2.fillStyle = '#3a2a1e'; s2.fillRect(0, 0, 128, 32); s2.fillStyle = '#f6d05a'; s2.font = 'bold 20px sans-serif'; s2.textAlign = 'center'; s2.textBaseline = 'middle'; s2.fillText('BOUTIQUE', 64, 17);
+      add(box, std({ map: ctex(sgn), roughness: 0.6 }), 1.5, 0.36, 0.05, b.door[0], D.Hw - 0.28, D.zf + 0.04, 0, 0, 0, false);
+    }
+    // centre de soins : marquise vitrée et caisson lumineux à croix
+    if (b.kind === 'center') {
+      const steel = mat('steel', { color: '#c8ccd2', metalness: 0.6, roughness: 0.35 });
+      add(bx, glass, 2.0, 0.05, 0.9, b.door[0], doorTop + 0.2, D.zf + 0.45);
+      add(box, steel, 2.04, 0.07, 0.06, b.door[0], doorTop + 0.18, D.zf + 0.9, 0, 0, 0, false);
+      for (const s of [-0.95, 0.95]) add(box, steel, 0.05, 0.05, 0.9, b.door[0] + s, doorTop + 0.18, D.zf + 0.45, 0, 0, 0, false);
+      const lc = mkCanvas(64, 64), l2 = lc.getContext('2d'); l2.fillStyle = '#ffffff'; l2.fillRect(0, 0, 64, 64); l2.fillStyle = '#e0505a'; l2.fillRect(24, 10, 16, 44); l2.fillRect(10, 24, 44, 16);
+      const lm = mat('cross', { map: ctex(lc), emissive: '#ffffff', emissiveMap: ctex(lc), emissiveIntensity: 0.35, roughness: 0.4 }); if (!W.lampHeads.includes(lm)) W.lampHeads.push(lm);
+      add(box, lm, 0.5, 0.5, 0.12, b.door[0] + 1.35, D.Hw - 0.35, D.zf + 0.08);
+    }
+    // labo : panneaux solaires et antenne parabolique
+    if (b.kind === 'lab') {
+      const dz = D.Z - D.Bk, dy = D.Y1 - D.Y0, ang = Math.atan2(dy, -dz), pc = mkCanvas(64, 32), p2 = pc.getContext('2d');
+      p2.fillStyle = '#1a2a4a'; p2.fillRect(0, 0, 64, 32); p2.strokeStyle = '#8a9ab8'; p2.lineWidth = 1; for (let x = 0; x <= 64; x += 8) { p2.beginPath(); p2.moveTo(x, 0); p2.lineTo(x, 32); p2.stroke(); } for (let y = 0; y <= 32; y += 8) { p2.beginPath(); p2.moveTo(0, y); p2.lineTo(64, y); p2.stroke(); }
+      const sol = mat('solar', { map: ctex(pc), metalness: 0.5, roughness: 0.25 });
+      const dzf = D.Z - D.F, angF = Math.atan2(dy, dzf);
+      const lenF = Math.hypot(dzf, dy), nyF = -dzf / lenF, nzF = dy / lenF, frame = mat('solarF', { color: '#c8ccd2', metalness: 0.6, roughness: 0.4 });
+      for (const s of [-1.4, 0, 1.4]) { if (Math.abs(s) > bw / 2 - 0.9) continue; const t = 0.42, px = D.cxm + s, py = D.Y0 + dy * t + nyF * 0.17, pz = D.F + dzf * t + nzF * 0.17;
+        add(box, frame, 1.28, 0.05, 0.86, px, py - nyF * 0.02, pz - nzF * 0.02, 0, 0, -angF); add(box, sol, 1.2, 0.03, 0.78, px, py + nyF * 0.02, pz + nzF * 0.02, 0, 0, -angF); }
+      const dish = W.res.dishG ||= new T.SphereGeometry(0.35, 16, 8, 0, Math.PI * 2, 0, 1.0);
+      add(cyl, mat('steel', { color: '#c8ccd2', metalness: 0.6, roughness: 0.35 }), 0.05, 0.5, 0.05, D.cxm + bw / 2 - 0.8, D.Y1 + 0.25, D.Z);
+      add(dish, mat('dish', { color: '#eef0f2', roughness: 0.4, side: T.DoubleSide }), 1, 1, 1, D.cxm + bw / 2 - 0.8, D.Y1 + 0.55, D.Z, 0.6, 0, -2.2);
+    }
+    // arène et Ligue : marches, bannières aux couleurs du type
+    if (b.kind === 'gym' || b.kind === 'league') {
+      const stoneM = mat('stairs', { color: '#d8d0c0', roughness: 0.85 });
+      for (let i = 0; i < 3; i++) add(bx, stoneM, 2.2 - i * 0.25, 0.08, 0.3 - i * 0.07 + 0.2, b.door[0], 0.04 + i * 0.08, D.zf + 0.32 - i * 0.07);
+      const bc = (TC && b.type && TC[b.type]) || b.emblem || (b.kind === 'league' ? '#c9a845' : '#5a7ad8');
+      const ban = mkCanvas(32, 96), x3 = ban.getContext('2d'); x3.fillStyle = bc; x3.fillRect(0, 0, 32, 84); x3.beginPath(); x3.moveTo(0, 84); x3.lineTo(16, 96); x3.lineTo(32, 84); x3.fill();
+      x3.fillStyle = 'rgba(255,255,255,.85)'; x3.beginPath(); x3.moveTo(16, 30); x3.lineTo(26, 42); x3.lineTo(16, 54); x3.lineTo(6, 42); x3.closePath(); x3.fill(); x3.fillStyle = '#c9a845'; x3.fillRect(0, 0, 32, 4); x3.fillRect(0, 78, 32, 3);
+      const bm = std({ map: ctex(ban), transparent: true, alphaTest: 0.5, roughness: 0.9, side: T.DoubleSide });
+      for (const s of [-1.9, 1.9]) if (Math.abs(s) < bw / 2 - 0.2) { add(W.res.planeG ||= new T.PlaneGeometry(1, 1), bm, 0.42, 1.2, 1, b.door[0] + s, D.Hw - 0.78, D.zf + 0.06, 0, 0, 0, false); add(cyl, mat('rod', { color: '#3a3438', metalness: 0.6 }), 0.03, 0.55, 0.03, b.door[0] + s, D.Hw - 0.16, D.zf + 0.07, 0, Math.PI / 2, 0, false); }
+    }
+  }
+  function flatMore(b, W, g, D, K) {
+    const { mat, bx, box, add, cyl, R2, bw, top, metal } = K;
+    if (b.kind === 'office') {
+      // ailettes verticales en aluminium sur la façade, hall vitré au pied
+      const fin = mat('fin', { color: '#c8d0dc', metalness: 0.7, roughness: 0.3 }), items = [];
+      for (let x = D.cxm - bw / 2 + 0.05; x <= D.cxm + bw / 2; x += 0.5) items.push([x, D.Hw / 2 + 0.3, D.zf + 0.04, 0, 1, 0.04, D.Hw - 0.6, 0.08]);
+      g.add(instanced(W.res.box, fin, items, false, true));
+      add(box, mat('lobby', { color: '#1a2a3a', metalness: 0.8, roughness: 0.08, envMap: envMap() }), bw - 0.3, 0.55, 0.02, D.cxm, 0.3, D.zf + 0.01, 0, 0, 0, false);
+    } else if (b.kind === 'factory') {
+      // toit en sheds : versants de tôle ondulée, verrières tournées vers l'arrière
+      const tc = mkCanvas(64, 64), t2 = tc.getContext('2d'); for (let x = 0; x < 64; x += 4) { t2.fillStyle = x % 8 ? '#9aa0a8' : '#7a8088'; t2.fillRect(x, 0, 4, 64); }
+      const tin = mat('tin', { map: ctex(tc), metalness: 0.5, roughness: 0.45, bumpMap: ctex(tc), bumpScale: 0.4 }), gl = mat('shedGlass', { color: '#8ab8d8', metalness: 0.5, roughness: 0.15, envMap: envMap(), emissive: '#ffd890', emissiveIntensity: 0 });
+      if (!W.windows.includes(gl)) W.windows.push(gl);
+      const n = Math.max(2, Math.round(D.depth / 1.1)), dz = D.depth / n, hh = 0.5;
+      for (let i = 0; i < n; i++) { const z0 = D.zf - i * dz, z1 = z0 - dz, len = Math.hypot(dz, hh), ang = Math.atan2(hh, dz);
+        add(box, tin, bw - 0.1, 0.04, len, D.cxm, top + hh / 2, (z0 + z1) / 2, 0, 0, ang);
+        add(box, gl, bw - 0.1, hh, 0.03, D.cxm, top + hh / 2, z1 + 0.015, 0, 0, 0, false); }
+      // tuyaux le long de la façade
+      const pipe = mat('pipe', { color: '#8a7a6a', metalness: 0.5, roughness: 0.5 });
+      add(cyl, pipe, 0.09, D.Hw - 0.2, 0.09, D.cxm - bw / 2 + 0.25, D.Hw / 2, D.zf + 0.08, 0, 0, 0, false);
+      add(cyl, pipe, 0.07, bw * 0.6, 0.07, D.cxm, D.Hw - 0.3, D.zf + 0.08, 0, Math.PI / 2, 0, false);
+    } else if (b.kind === 'casino') {
+      // marquise d'entrée bordée d'ampoules, guirlande d'ampoules au bord du toit
+      const bulb = mat('bulb', { color: '#fff0c0', emissive: '#ffc860', emissiveIntensity: 0.4, roughness: 0.3 }); if (!W.lampHeads.includes(bulb)) W.lampHeads.push(bulb);
+      const sph = W.res.bulbG ||= new T.SphereGeometry(0.04, 8, 6), items = [];
+      for (let x = D.cxm - bw / 2 + 0.1; x <= D.cxm + bw / 2; x += 0.2) items.push([x, D.Hw + 0.04, D.zf + 0.06]);
+      const cw2 = 2.4; for (let x = b.door[0] - cw2 / 2; x <= b.door[0] + cw2 / 2; x += 0.16) items.push([x, 1.12, D.zf + 1.02]);
+      for (let z = D.zf + 0.1; z <= D.zf + 1.02; z += 0.16) { items.push([b.door[0] - cw2 / 2, 1.12, z]); items.push([b.door[0] + cw2 / 2, 1.12, z]); }
+      g.add(instanced(sph, bulb, items, false, false));
+      add(bx, mat('marquee', { color: '#8a1a3a', roughness: 0.5 }), cw2, 0.16, 1.0, b.door[0], 1.24, D.zf + 0.52);
+      add(box, mat('gold', { color: '#c9a845', metalness: 0.8, roughness: 0.3 }), cw2 + 0.04, 0.05, 1.02, b.door[0], 1.34, D.zf + 0.52, 0, 0, 0, false);
+      const red = mat('carpet', { color: '#a01a2a', roughness: 0.9 }); add(box, red, 1.0, 0.02, 1.2, b.door[0], 0.01, D.zf + 0.6, 0, 0, 0, false);
+    } else if (b.kind === 'mall') {
+      // grande verrière d'entrée en avancée
+      const gl = mat('skyGlass2', { color: '#9fd4f0', roughness: 0.08, metalness: 0.4, envMap: envMap(), transparent: true, opacity: 0.5 }), fr = mat('mallFr', { color: '#e8ecf0', metalness: 0.5, roughness: 0.3 });
+      add(box, gl, 2.4, 1.3, 0.04, b.door[0], 0.75, D.zf + 0.9, 0, 0, 0, false);
+      for (const sxx of [-1.2, 1.2]) add(box, gl, 0.04, 1.3, 0.9, b.door[0] + sxx, 0.75, D.zf + 0.45, 0, 0, 0, false);
+      add(box, gl, 2.44, 0.04, 0.94, b.door[0], 1.42, D.zf + 0.45, 0, 0, 0, false);
+      for (const sxx of [-1.2, -0.4, 0.4, 1.2]) add(box, fr, 0.05, 1.42, 0.05, b.door[0] + sxx, 0.71, D.zf + 0.9, 0, 0, 0, false);
+      add(box, fr, 2.5, 0.06, 0.06, b.door[0], 1.42, D.zf + 0.9, 0, 0, 0, false);
+    }
+  }
+  function flatDetails(b, W, g, D) {
+    const { mat, bx, box, add, cyl } = detailKit(W, g), R2 = rng(hashStr('tour' + b.x + ',' + b.y)), bw = b.w - 0.06;
+    const ledge = mat('ledge' + b.kind, { color: b.kind === 'office' ? '#4a5568' : b.kind === 'factory' ? '#6a4a40' : '#ece4d4', roughness: 0.7, metalness: b.kind === 'office' ? 0.3 : 0 });
+    // bandeaux entre les rangées de la façade
+    if (b.kind !== 'office') for (let i = 1; i < b.h; i++) add(box, ledge, bw + 0.08, 0.05, 0.1, D.cxm, D.Hw * i / b.h, D.zf + 0.04, 0, 0, 0, false);
+    // marquise d'entrée sur deux poteaux
+    const rowH = D.Hw / b.h, dark = mat('canopy', { color: '#3a3e46', metalness: 0.5, roughness: 0.4 });
+    if (b.kind === 'office' || b.kind === 'factory') { add(bx, dark, 1.9, 0.08, 0.85, b.door[0], rowH + 0.06, D.zf + 0.42);
+      for (const s of [-0.85, 0.85]) add(cyl, dark, 0.06, rowH + 0.06, 0.06, b.door[0] + s, (rowH + 0.06) / 2, D.zf + 0.8, 0, 0, 0, false); }
+    // toit : groupes de climatisation, réservoir d'eau, verrières ou bouches d'aération
+    const top = D.Hw + 0.02, metal = mat('roofMetal', { color: '#b8bcc4', metalness: 0.4, roughness: 0.5 }), fan = mat('fan', { color: '#3a3e46', roughness: 0.6 });
+    const spot = () => [D.cxm + (R2() - 0.5) * (bw - 1.2), D.zb + 0.5 + R2() * Math.max(0.1, D.depth - 1)];
+    for (let k = 0; k < (b.kind === 'factory' ? 0 : 2 + Math.floor(R2() * 2)); k++) { const [x, z] = spot(); add(bx, metal, 0.55, 0.32, 0.4, x, top + 0.16, z); add(cyl, fan, 0.3, 0.03, 0.3, x, top + 0.33, z, 0, 0, 0, false); }
+    try { flatMore(b, W, g, D, { mat, bx, box, add, cyl, R2, bw, top, metal }); } catch (e) { console.warn('immeuble +', e); }
+    if (b.kind === 'office') {
+      const [x, z] = spot(), wood = mat('tank', { color: '#7a5a3e', roughness: 0.85 });
+      for (const [dx, dz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) add(cyl, metal, 0.05, 0.5, 0.05, x + dx, top + 0.25, z + dz, 0, 0, 0, false);
+      add(cyl, wood, 0.7, 0.6, 0.7, x, top + 0.8, z); add(W.res.tankCap ||= new T.ConeGeometry(0.38, 0.25, 12), wood, 1, 1, 1, x, top + 1.22, z);
+    } else if (b.kind === 'mall') {
+      const glass = mat('skyGlass', { color: '#9fd4f0', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.55 });
+      for (let k = 0; k < 2; k++) add(W.res.prismG ||= (() => { const p = new T.CylinderGeometry(0.5, 0.5, 1, 3, 1); p.rotateZ(Math.PI / 2); return p; })(), glass, Math.min(2.5, bw * 0.3), 0.5, 0.7, D.cxm + (k ? 1 : -1) * bw * 0.22, top + 0.18, D.zb + D.depth * 0.5);
+    } else if (b.kind === 'factory' && false) {
+      for (let k = 0; k < 3; k++) { const [x, z] = spot(); add(cyl, metal, 0.18, 0.5, 0.18, x, top + 0.25, z); add(W.res.ventCap ||= new T.ConeGeometry(0.16, 0.14, 10), metal, 1, 1, 1, x, top + 0.56, z); }
+    }
+  }
   function buildBuilding(b, W) {
     if (b.flat) return buildFlat(b, W);
     const S = 2, cw = b.w * TS * S, chh = b.h * TS * S, full = mkCanvas(cw, chh), fx = full.getContext('2d');
     fx.scale(S, S); fx.translate(-b.x * TS, -b.y * TS); drawBuilding(fx, b);
     const roofPx = Math.round(b.h * TS * 0.52) * S;                       // même proportion que drawBuilding
-    const wallC = mkCanvas(cw, chh - roofPx + 4 * S), wx = wallC.getContext('2d'); wx.drawImage(full, 0, roofPx - 4 * S, cw, wallC.height, 0, 0, cw, wallC.height);
+    let wallC = mkCanvas(cw, chh - roofPx + 4 * S), wx = wallC.getContext('2d'); wx.drawImage(full, 0, roofPx - 4 * S, cw, wallC.height, 0, 0, cw, wallC.height);
+    // maisons : plusieurs formes (étage, lucarnes, véranda)
+    const hv = hashStr('forme' + (W.map.id || '') + b.x + ',' + b.y) % 6, isHouse = b.kind === 'house' || b.kind === 'home';
+    const HV = { etage: isHouse && (hv === 1 || hv === 4 || hv === 5), lucarnes: isHouse && (hv === 2 || hv === 4), veranda: isHouse && (hv === 3 || hv === 5) };
+    const H0px = wallC.height;
+    if (HV.etage) { const ext = 14 * S, w2 = mkCanvas(cw, wallC.height + ext), x2 = w2.getContext('2d'); x2.drawImage(wallC, 0, 0, cw, 18 * S, 0, 0, cw, 18 * S); x2.drawImage(wallC, 0, 4 * S, cw, wallC.height - 4 * S, 0, 18 * S, cw, wallC.height - 4 * S);
+      { const dc = b.door[0] - b.x, sc = dc > 0 ? dc - 1 : dc + 1, cs = TS * S; x2.drawImage(wallC, sc * cs, 4 * S, cs, 14 * S, dc * cs, 4 * S, cs, 14 * S); } wallC = w2; wx = x2; HV.band = 1 - 18 * S / w2.height; }
+    const hk = wallC.height / H0px;
     const roofC = mkCanvas(cw, roofPx), rx = roofC.getContext('2d'); rx.drawImage(full, 0, 0, cw, roofPx, 0, 0, cw, roofPx);
     // carte d'émission : seulement les vitres
     const em = mkCanvas(wallC.width, wallC.height), ex = em.getContext('2d'), id = wx.getImageData(0, 0, wallC.width, wallC.height), od = ex.createImageData(wallC.width, wallC.height);
     for (let i = 0; i < id.data.length; i += 4) { const r = id.data[i], g = id.data[i + 1], bl = id.data[i + 2]; const glass = bl > 180 && g > 150 && r < 190 && bl > r + 40; od.data[i] = glass ? 255 : 0; od.data[i + 1] = glass ? 200 : 0; od.data[i + 2] = glass ? 120 : 0; od.data[i + 3] = 255; }
     ex.putImageData(od, 0, 0);
     const wall = b.kind === 'gym' || b.kind === 'league' ? '#e8e2d8' : '#f2ead8';
-    const front = std({ map: ctex(wallC), emissiveMap: ctex(em), emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.85 }); W.windows.push(front);
+    const Hw0 = Math.max(1.1, b.h * 0.5) * hk, restyle = b.kind !== 'casino';
+    const st = b.kind === 'gym' ? { kind: 'appareil', col: '#e2d8c6', seed: hashStr('g' + b.x) } : b.kind === 'league' ? { kind: 'appareil', col: '#f0eadf', gold: true, seed: 7 }
+      : b.kind === 'center' ? { kind: 'crepi', col: '#f6f4ee', seed: hashStr('c' + b.x) } : b.kind === 'lab' ? { kind: 'crepi', col: '#f0f2f2', seed: 3 } : wallStyle(b, W.map);
+    let RS2 = null; try { if (restyle) RS2 = restyleFacade(wallC, st, b.w - 0.06, Hw0); } catch (e) { console.warn('mur', e); }
+    const front = std({ map: ctex(RS2 ? RS2.F : wallC), emissiveMap: ctex(em), emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.88 });
+    if (RS2) { front.bumpMap = ctex(RS2.B); front.bumpScale = st.kind === 'crepi' ? 0.12 : 0.45; }
+    W.windows.push(front);
     // côtés : mur uni avec soubassement
     const sideC = mkCanvas(64, 64), sx = sideC.getContext('2d'); sx.fillStyle = wall; sx.fillRect(0, 0, 64, 64); sx.fillStyle = '#d8ccb4'; sx.fillRect(0, 52, 64, 12); sx.fillStyle = 'rgba(0,0,0,.06)'; for (let y = 8; y < 52; y += 10) sx.fillRect(0, y, 64, 1);
-    const side = std({ map: ctex(sideC), roughness: 0.9 });
-    const depth = Math.max(1.2, b.h - 1.2), Hw = Math.max(1.1, b.h * 0.5), x0 = b.x - 0.5, cxm = b.x + b.w / 2 - 0.5, zf = b.y - 0.5 + depth, zb = b.y - 0.5;
+    const rep = t => { t.wrapS = T.RepeatWrapping; t.repeat.x = Math.max(1.2, b.h - 1.2) / (b.w - 0.06); return t; };
+    const side = RS2 ? std({ map: rep(ctex(RS2.side)), bumpMap: rep(ctex(RS2.sideB)), bumpScale: st.kind === 'crepi' ? 0.12 : 0.45, roughness: 0.9 }) : std({ map: ctex(sideC), roughness: 0.9 });
+    const depth = Math.max(1.2, b.h - 1.2), Hw = Math.max(1.1, b.h * 0.5) * hk, x0 = b.x - 0.5, cxm = b.x + b.w / 2 - 0.5, zf = b.y - 0.5 + depth, zb = b.y - 0.5;
     const g = new T.Group();
     const body = new T.Mesh(new T.BoxGeometry(b.w - 0.06, Hw, depth), [side, side, side, side, front, side]); body.position.set(cxm, Hw / 2, zb + depth / 2); body.castShadow = body.receiveShadow = true; g.add(body);
     // toit à deux pans (faîtage parallèle à la façade), débord de 0.25
@@ -364,17 +976,55 @@
     q([L, Y0, F], [R, Y0, F], [R, Y1, Z], [L, Y1, Z], [[0, 0], [1, 0], [1, 1], [0, 1]]);           // pan avant
     q([R, Y0, Bk], [L, Y0, Bk], [L, Y1, Z], [R, Y1, Z], [[0, 0], [1, 0], [1, 1], [0, 1]]);         // pan arrière
     const rg = new T.BufferGeometry(); rg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); rg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); rg.computeVertexNormals();
-    const roofMat = std({ map: ctex(roofC), roughness: 0.75, side: T.DoubleSide });
+    const roofCol = avgColor(roofC), tileKind = st.kind === 'pierre' || st.kind === 'bois' || W.map.pal === 'neige' ? 'ardoise' : 'canal';
+    let roofMat = std({ map: ctex(roofC), roughness: 0.75, side: T.DoubleSide });
+    if (b.kind !== 'casino') { try { const tg = roofTiles({ L, R, F, Bk, Z, Y0, Y1 }, tileKind === 'ardoise' ? dhex(roofCol, 0.12) : roofCol, tileKind, hashStr('toit' + b.x + ',' + b.y));
+      const tm = new T.Mesh(tg, W.res.tileM ||= std({ vertexColors: true, roughness: 0.82 })); tm.castShadow = true; tm.receiveShadow = true; g.add(tm);
+      roofMat = std({ color: dhex(roofCol, 0.55), roughness: 0.9, side: T.DoubleSide }); } catch (e) { console.warn('tuiles', e); } }
     const roof = new T.Mesh(rg, roofMat); roof.castShadow = true; roof.receiveShadow = true; g.add(roof);
     // pignons
     const gp = [], gl = (x) => gp.push(x, Y0, zf, x, Y0, zb, x, Y1, Z);
     gl(x0 + 0.03); gl(x0 + b.w - 0.03);
     const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); gg.computeVertexNormals();
-    g.add(Object.assign(new T.Mesh(gg, std({ color: wall, roughness: 0.9, side: T.DoubleSide })), { castShadow: true }));
+    { const p3 = gg.attributes.position, uvs = []; for (let i = 0; i < p3.count; i++) uvs.push((p3.getZ(i) - zb) / depth, p3.getY(i) / Hw); gg.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); }
+    g.add(Object.assign(new T.Mesh(gg, RS2 ? side : std({ color: wall, roughness: 0.9, side: T.DoubleSide })), { castShadow: true }));
+    if (RS2) side.side = T.DoubleSide;
     // marche devant la porte
     const step = new T.Mesh(W.res.box ||= new T.BoxGeometry(1, 1, 1), W.res.stepM ||= std({ color: '#b8ad9c', roughness: 0.9 })); step.scale.set(1.1, 0.08, 0.35); step.position.set(b.door[0], 0.04, zf + 0.18); step.receiveShadow = true; g.add(step);
     if (b.kind === 'gym' || b.kind === 'league') { const gem = new T.Mesh(new T.OctahedronGeometry(0.32), std({ color: '#ffffff', emissive: TC && b.type && TC[b.type] ? TC[b.type] : '#9a7aff', emissiveIntensity: 1.2 })); gem.position.set(cxm, Y1 + 0.5, Z); gem.userData.spin = 1; g.add(gem); W.spin.push(gem); }
+    try { houseDetails(b, W, g, { cxm, zf, zb, depth, Hw, Y0, Y1, Z, L, R, F, Bk, roofC, od, wall, wallHpx: wallC.height / S, st, tiled: b.kind !== 'casino', roofPx: roofPx / S, HV, side, roofCol }); } catch (e) { console.warn('détails maison', e); }
     return g;
+  }
+  // flancs des grands bâtiments : dessinés à l'échelle de la face (wu × hu unités), avec carte d'émission pour la nuit
+  function flatSide(b, wu, hu, seed) {
+    const k = 48, w = Math.min(1024, Math.max(32, Math.round(wu * k))), h = Math.min(1024, Math.max(32, Math.round(hu * k))), sx = w / wu, sy = h / hu;
+    const C = mkCanvas(w, h), c = C.getContext('2d'), E = mkCanvas(w, h), e = E.getContext('2d'), r = rng(seed);
+    e.fillStyle = '#000'; e.fillRect(0, 0, w, h);
+    const R = (x, y, ww, hh, col, cx = c) => { cx.fillStyle = col; cx.fillRect(x * sx, h - (y + hh) * sy, ww * sx, hh * sy); };
+    if (b.kind === 'office') {
+      R(0, 0, wu, hu, '#2a3a52'); const fh = 0.55;
+      for (let y = 0.1; y < hu - 0.2; y += fh) { R(0, y, wu, 0.12, '#8a96a8');
+        for (let x = 0.05; x < wu - 0.1; x += 0.42) { const lit = r() < 0.45, g2 = c.createLinearGradient(0, h - (y + fh) * sy, 0, h - (y + 0.12) * sy); g2.addColorStop(0, '#5a7aa0'); g2.addColorStop(1, '#2e4466');
+          c.fillStyle = g2; c.fillRect((x + 0.03) * sx, h - (y + fh - 0.02) * sy, 0.36 * sx, (fh - 0.16) * sy); if (lit) R(x + 0.03, y + 0.14, 0.36, fh - 0.16, r() < 0.5 ? '#ffe2a0' : '#fff2d0', e); } }
+      for (let x = 0.05; x < wu; x += 0.42) R(x, 0, 0.03, hu, '#b8c2d0');
+    } else if (b.kind === 'mall') {
+      R(0, 0, wu, hu, '#ece6da'); for (let x = 0.6; x < wu; x += 0.6) R(x, 0, 0.02, hu, 'rgba(0,0,0,.08)');
+      R(0, hu - 0.35, wu, 0.22, '#2a9a6a'); R(0, 0, wu, 0.18, '#b8b0a2');
+      for (let x = 0.5; x < wu - 0.9; x += 1.6) { R(x, 0.5, 0.9, 0.7, '#7aa8c8'); R(x + 0.02, 0.52, 0.86, 0.66, '#a8d0ea'); R(x + 0.04, 0.54, 0.82, 0.62, '#ffe8b8', e); }
+    } else if (b.kind === 'factory') {
+      const st = { kind: 'brique', seed }, P = wallPattern(w, h, sx, sy, st, hu, wu); c.drawImage(P.C, 0, 0);
+      for (let x = 0.4; x < wu - 0.5; x += 0.9) { R(x, hu - 0.75, 0.55, 0.4, '#3a3e46'); R(x + 0.03, hu - 0.72, 0.49, 0.34, '#8ab8d8'); R(x + 0.03, hu - 0.72, 0.49, 0.34, '#ffd890', e); R(x - 0.02, hu - 0.78, 0.59, 0.05, '#d8ccb8'); }
+      R(wu - 0.2, 0, 0.06, hu, '#6a6e76');
+    } else if (b.kind === 'casino') {
+      R(0, 0, wu, hu, '#3a1a4a'); for (let x = 0.15; x < wu; x += 0.9) { R(x, 0, 0.12, hu, '#c9a845'); for (let y = 0.3; y < hu - 0.2; y += 0.3) { c.fillStyle = '#ffe8a0'; c.beginPath(); c.arc((x + 0.06) * sx, h - y * sy, 2.5, 0, 7); c.fill(); e.fillStyle = '#ffd070'; e.beginPath(); e.arc((x + 0.06) * sx, h - y * sy, 3, 0, 7); e.fill(); } }
+      R(0, hu - 0.2, wu, 0.12, '#c9a845'); R(0, 0, wu, 0.15, '#2a1030');
+    } else { R(0, 0, wu, hu, b.side || '#e6dccb'); }
+    return { C, E };
+  }
+  function flatSideMat(b, W, wu, hu, seed) {
+    const { C, E } = flatSide(b, wu, hu, seed), glassy = b.kind === 'office';
+    const m = std({ map: ctex(C), emissive: '#ffffff', emissiveMap: ctex(E), emissiveIntensity: 0, roughness: glassy ? 0.22 : 0.85, metalness: glassy ? 0.45 : 0, envMap: glassy ? envMap() : null, bumpMap: b.kind === 'factory' ? ctex(C) : null, bumpScale: 0.3 });
+    W.windows.push(m); return m;
   }
   // tours de bureaux, centres commerciaux, usines : volume haut, toit plat, façade dessinée en 2D
   function buildFlat(b, W) {
@@ -395,7 +1045,9 @@
     const top = std({ map: ctex(tc), roughness: 0.9 });
     const depth = Math.max(1.2, b.h - 1.2), Hw = b.floors || Math.max(1.4, b.h * 0.55), cxm = b.x + b.w / 2 - 0.5, zb = b.y - 0.5, zf = zb + depth;
     const g = new T.Group();
-    const body = new T.Mesh(new T.BoxGeometry(b.w - 0.06, Hw, depth), [side, side, top, side, front, side]); body.position.set(cxm, Hw / 2, zb + depth / 2); body.castShadow = body.receiveShadow = true; g.add(body);
+    let sideM = side, backM = side; try { sideM = flatSideMat(b, W, depth, Hw, hashStr('s' + b.x + b.y)); backM = flatSideMat(b, W, b.w - 0.06, Hw, hashStr('k' + b.x + b.y)); } catch (e) { console.warn('flancs', e); }
+    if (b.kind === 'office') { front.envMap = envMap(); front.metalness = 0.35; front.roughness = 0.25; }
+    const body = new T.Mesh(new T.BoxGeometry(b.w - 0.06, Hw, depth), [sideM, sideM, top, side, front, backM]); body.position.set(cxm, Hw / 2, zb + depth / 2); body.castShadow = body.receiveShadow = true; g.add(body);
     W.res.rimM ||= std({ color: '#5a5a62', roughness: 0.8 }); const bx3 = W.res.box ||= new T.BoxGeometry(1, 1, 1);
     for (const [sx, sz, px, pz] of [[b.w + 0.05, 0.1, cxm, zb], [b.w + 0.05, 0.1, cxm, zb + depth], [0.1, depth, cxm - b.w / 2 + 0.02, zb + depth / 2], [0.1, depth, cxm + b.w / 2 - 0.02, zb + depth / 2]]) { const r = new T.Mesh(bx3, W.res.rimM); r.scale.set(sx, 0.16, sz); r.position.set(px, Hw + 0.08, pz); g.add(r); }
     if (b.kind === 'factory') {   // cheminées
@@ -407,6 +1059,7 @@
       const hut = new T.Mesh(W.res.box, W.res.rimM); hut.scale.set(b.w * 0.35, 0.45, depth * 0.35); hut.position.set(cxm - b.w * 0.15, Hw + 0.3, zb + depth * 0.45); hut.castShadow = true; g.add(hut);
     }
     const step = new T.Mesh(W.res.box ||= new T.BoxGeometry(1, 1, 1), W.res.stepM ||= std({ color: '#b8ad9c', roughness: 0.9 })); step.scale.set(1.1, 0.08, 0.35); step.position.set(b.door[0], 0.04, zf + 0.18); step.receiveShadow = true; g.add(step);
+    try { flatDetails(b, W, g, { cxm, zf, zb, depth, Hw }); } catch (e) { console.warn('détails immeuble', e); }
     return g;
   }
   // intérieur : murs latéraux pleine hauteur et plinthe basse à l'avant (sauf devant la porte), pour une vraie pièce fermée
@@ -435,14 +1088,12 @@
     const r = rng(hashStr(m.id + ':border')), ring = [], E = 7;
     for (let y = -E; y < m.h + E; y++) for (let x = -E; x < m.w + E; x++) { if (x >= 0 && y >= 0 && x < m.w && y < m.h) continue; ring.push([x + (r() - 0.5) * 0.5, y + (r() - 0.5) * 0.5, 0.85 + r() * 0.5, r() * 6]); }
     if (m.border === 'T') {
-      const lt = ctex(leafCanvas(P, m.pal === 'neige')), lm = std({ map: lt, flatShading: true, roughness: 0.9 }), lm2 = std({ map: lt, flatShading: true, roughness: 0.9, color: '#c8dcc0' });
-      const ico = W.res.ico ||= new T.IcosahedronGeometry(0.72, 1);
-      W.group.add(instanced(W.res.trunk ||= new T.CylinderGeometry(0.1, 0.15, 0.9, 6), std({ color: P.trk }), ring.map(t => [t[0], 0.45 * t[2], t[1], t[3], t[2]]), false));
-      W.group.add(instanced(ico, lm, ring.map(t => [t[0], 1.25 * t[2], t[1], t[3], t[2] * 0.95])));
-      W.group.add(instanced(ico, lm2, ring.map(t => [t[0], 1.9 * t[2], t[1], t[3] + 1, t[2] * 0.62]), false));
+      const snow = m.pal === 'neige', RS = W.res[m.pal] ||= {};
+      addTrees(W.group, W, ring.map(t => ({ x: t[0], y: t[1], h: 0, s: t[2], a: t[3], c: (t[3] * 7) % 1, k: snow ? 'sapin' : ['feuillu', 'feuillu', 'ovale', 'sapin'][Math.floor((t[3] * 13) % 4)] })), P, snow, RS);
     } else {
-      const rm = std({ color: P.rk || '#7a7070', roughness: 0.95, flatShading: true });
-      W.group.add(instanced(new T.DodecahedronGeometry(0.8, 0), rm, ring.map(t => [t[0], 0.6 * t[2], t[1], t[3], t[2], 1, 1.4, 1])));
+      const rm = std({ color: P.rk || '#7a7070', vertexColors: true, roughness: 0.92 }), sets = [[], [], []];
+      ring.forEach((t, i) => sets[i % 3].push([t[0], 0.55 * t[2], t[1], t[3], t[2] * 1.5, 1, 1.3, 1]));
+      sets.forEach((it, i) => W.group.add(instanced(geoRes(W, 'rock' + i + 'b', () => rockGeo(i, m.pal === 'neige', false)), rm, it)));
     }
   }
   function disposeWorld(W) {
@@ -583,7 +1234,7 @@
     hemi.groundColor.setRGB(...(outdoor ? mix('#6a7a4a', '#1a1a2a', n) : h2r('#4a3a2a')));
     amb.intensity = m.kind === 'cave' ? 0.08 : 0.12;
     WU.uT.value = now; WU.uNight.value = n; WU.uRain.value = envK.rain;
-    world.windows.forEach(w => (w.emissiveIntensity = outdoor ? n * 1.6 : 0));
+    world.windows.forEach(w => (w.emissiveIntensity = outdoor ? n * 1.6 : 0)); (world.glass || []).forEach(g => (g.opacity = 0.5 - n * 0.38));
     world.spin.forEach(o => (o.rotation.y = now));
     world.spinMats.forEach(mt => (mt.emissiveIntensity = 0.7 + Math.sin(now * 2) * 0.3));
     world.screens.forEach(mt => (mt.emissiveIntensity = 0.8 + Math.sin(now * 7) * 0.05));
@@ -650,7 +1301,7 @@
   }
 
 
-  H3.debug = () => ({ atlas: slots[0] && slots[0].userData.cv, slots: () => slots.map(s => s.userData.cv), chunk: (cx, cy) => chunkGround(RT.map, cx, cy), building: b => { const c = mkCanvas(b.w * TS * 2, b.h * TS * 2), x = c.getContext('2d'); x.scale(2, 2); x.translate(-b.x * TS, -b.y * TS); drawBuilding(x, b); return c; } });
+  H3.debug = () => ({ wall: (b, m) => wallStyle(b, m || RT.map), facade: (b, m) => { const st = wallStyle(b, m || RT.map), c = mkCanvas(b.w * TS * 2, b.h * TS); c.getContext('2d').fillStyle = '#f2ead8'; c.getContext('2d').fillRect(0, 0, c.width, c.height); return Object.assign(restyleFacade(c, st, b.w - 0.06, Math.max(1.1, b.h * 0.5)), { st }); }, info: () => R && Object.assign({}, R.info.render, R.info.memory), atlas: slots[0] && slots[0].userData.cv, slots: () => slots.map(s => s.userData.cv), chunk: (cx, cy) => chunkGround(RT.map, cx, cy), building: b => { const c = mkCanvas(b.w * TS * 2, b.h * TS * 2), x = c.getContext('2d'); x.scale(2, 2); x.translate(-b.x * TS, -b.y * TS); drawBuilding(x, b); return c; } });
   /* ---------- Branchement sur le jeu ---------- */
   function fail(e) {
     console.error('Rendu 3D désactivé :', e); H3.failed = true; H3.err = String(e && e.message || e);
@@ -686,7 +1337,7 @@
     const ground = new T.Mesh(new T.CircleGeometry(10, 48), std({ roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; sc.add(ground);
     const back = new T.Mesh(new T.CylinderGeometry(13, 13, 9, 48, 1, true, Math.PI * 0.62, Math.PI * 0.76), new T.MeshBasicMaterial({ side: T.BackSide, fog: false, toneMapped: false })); back.position.set(0, 3.2, 0); sc.add(back);
     const actors = new T.Group(); sc.add(actors);
-    const plat = (x, z, r) => { const m = new T.Mesh(new T.CylinderGeometry(r, r * 1.05, 0.12, 40), std({ roughness: 0.95 })); m.position.set(x, 0.06, z); m.receiveShadow = true; sc.add(m); return m; };
+    const plat = (x, z, r) => { const m = new T.Mesh(platGeo(r, Math.round(x * 10)), std({ roughness: 0.95, vertexColors: true })); m.position.set(x, 0.06, z); m.receiveShadow = true; sc.add(m); return m; };
     const pf = plat(2.1, -1.5, 1.35), pp = plat(-1.8, 1.9, 1.5);
     const mk = () => { const cv = mkCanvas(320, 320), tx = new T.CanvasTexture(cv); tx.encoding = T.sRGBEncoding;
       const mat = std({ map: tx, transparent: true, alphaTest: 0.25, roughness: 0.85, emissive: '#ffffff', emissiveMap: tx, emissiveIntensity: 0, side: T.DoubleSide });
@@ -733,26 +1384,71 @@
     const sk = new T.CanvasTexture(sky); sk.encoding = T.sRGBEncoding;
     return (BS.cache[key] = { g, sk, fog: [st[0] / 255, st[1] / 255, st[2] / 255], sky0: sx.getImageData(240, 4, 1, 1).data, plat: `rgb(${plat[0]},${plat[1]},${plat[2]})` });
   }
+  // plateforme de combat : disque de terre au bord irrégulier, légèrement bombé, flancs plus sombres
+  function platGeo(r, seed) {
+    const g = nonIdx(new T.CylinderGeometry(r, r * 1.1, 0.2, 56, 3)), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), d = Math.hypot(x, z), a = Math.atan2(z, x);
+      const j = d > 0.01 ? 1 + 0.07 * (hn3(Math.cos(a) * 2.5 + 5, Math.sin(a) * 2.5 + 5, y * 2, seed) - 0.5) * 2 + 0.025 * Math.sin(a * 11 + seed) : 1;
+      const top = y > 0.09 ? 0.05 * (1 - (d / r) * (d / r)) : 0;
+      p.setXYZ(i, x * j, y + top + (y < 0 ? 0 : 0.02 * (hn3(x * 3, 0, z * 3, seed + 3) - 0.5)), z * j); }
+    g.computeVertexNormals(); g.translate(0, 0.04, 0);
+    return paint(g, (x, y, z, ny) => { const n = 0.85 + 0.25 * hn3(x * 5, y * 5, z * 5, seed + 9); const s = ny > 0.6 ? n * (1 - 0.18 * Math.hypot(x, z) / r) : n * (0.5 + 0.4 * (y + 0.06) / 0.3); return [s, s, s]; });
+  }
   function buildDeco(env) {
-    const d = BS.deco; while (d.children.length) { const c = d.children.pop(); c.geometry && c.geometry.dispose(); }
+    const d = BS.deco, RC = BS.res ||= {};
+    while (d.children.length) { const c = d.children.pop(); if (c.geometry && !c.userData.keep) c.geometry.dispose(); }
+    const g = (k, fn) => (RC[k] ||= fn());
     const r = rng(hashStr('deco' + env)), ring = (n, r0, r1, a0 = 0.5, a1 = 2.65) => Array.from({ length: n }, () => { const a = a0 + r() * (a1 - a0), rr = r0 + r() * (r1 - r0); return [Math.cos(a) * rr, -Math.sin(a) * rr, 0.8 + r() * 0.6, r() * 6]; });
-    const put = (geo, mat, list, y, sy = 1) => d.add(instanced(geo, mat, list.map(t => [t[0], y * t[2], t[1], t[3], t[2], 1, sy, 1])));
+    const put = (geo, mat, list, y = 0, sy = 1, tint) => { const im = instanced(geo, mat, list.map(t => [t[0], y * t[2], t[1], t[3], t[2], 1, sy, 1])); im.userData.keep = true;
+      if (tint) { const c = new T.Color(); list.forEach((t, i) => { const v = 1 - tint + r() * tint * 2; c.setRGB(v, v * (0.97 + r() * 0.06), v * (0.94 + r() * 0.08)); im.setColorAt(i, c); }); if (im.instanceColor) im.instanceColor.needsUpdate = true; }
+      d.add(im); return im; };
+    const vm = (color, o = {}) => std(Object.assign({ color, vertexColors: true, roughness: 0.9 }, o));
+    const leafT = (tr) => g('leafT' + tr, () => ctex(leafCanvas({ tr, tr2: lhex(tr, 0.1), tr3: dhex(tr, 0.12) }, false)));
+    const trees = (kind, snow, list, leaf, trunkC) => { const G = g('tree_' + kind + (snow ? 'n' : ''), () => treeGeo(kind, snow));
+      if (G.trunk) put(G.trunk, vm(trunkC || '#6a4a2e', { roughness: 1 }), list);
+      if (G.crown) put(G.crown, vm(kind === 'cactus' ? '#5a9a4a' : '#ffffff', { map: kind === 'cactus' ? null : leafT(leaf), side: G.double ? T.DoubleSide : T.FrontSide }), list, 0, 1, 0.12); };
+    const rocks = (list, color, snow, moss) => [0, 1, 2].forEach(i => { const L = list.filter((_, k) => k % 3 === i); if (L.length) put(g('rock' + i + (snow ? 'n' : '') + (moss ? 'm' : ''), () => rockGeo(i, snow, moss)), vm(color, { roughness: 0.95 }), L, 0.12, 1, 0.1); });
+    const bushes = (list, color, snow) => put(g('bush' + (snow ? 'n' : ''), () => bushGeo(snow)), vm(color), list, 0, 1, 0.12);
+    const tuft = () => g('tuft', () => { const parts = []; for (let k = 0; k < 5; k++) { const c = nonIdx(new T.ConeGeometry(0.035, 0.32 + (k % 3) * 0.08, 3)); c.translate(0, 0.16, 0); parts.push(place(c, Math.cos(k * 1.3) * 0.06, 0, Math.sin(k * 1.3) * 0.06, 1, 1, 1, k, (k - 2) * 0.18)); }
+      const m = merge(parts); return paint(m, (x, y) => { const s = 0.55 + y * 1.5; return [s, s, s]; }); });
     if (env === 'grass' || env === 'sacred') {
-      const leaf = std({ color: env === 'sacred' ? '#8ac0a0' : '#4a8f3e', flatShading: true, roughness: 0.9 }), leaf2 = std({ color: '#5fa84a', flatShading: true, roughness: 0.9 }), trunk = std({ color: '#6a4a2e' });
-      const tr = ring(16, 7.5, 10.5); put(new T.CylinderGeometry(0.12, 0.18, 1.2, 6), trunk, tr, 0.6); put(new T.IcosahedronGeometry(0.95, 1), leaf, tr, 1.6); put(new T.IcosahedronGeometry(0.65, 1), leaf2, tr, 2.4);
-      const tufts = ring(40, 2.6, 7, -0.3, 3.4); put(new T.ConeGeometry(0.12, 0.45, 4), leaf2, tufts, 0.2);
-      const fl = ring(24, 2.8, 6.5, -0.3, 3.4); put(new T.IcosahedronGeometry(0.07, 0), std({ color: '#ffd86a', emissive: '#ffb84a', emissiveIntensity: 0.3 }), fl, 0.2);
+      const sac = env === 'sacred', far = ring(18, 7.5, 10.5);
+      trees('feuillu', false, far.filter((_, i) => i % 3), sac ? '#7ab890' : '#4a8f3e');
+      trees('ovale', false, far.filter((_, i) => !(i % 3)), sac ? '#8ac8a8' : '#3f8a46');
+      bushes(ring(14, 4.5, 7.5, -0.2, 3.3), sac ? '#7ab898' : '#4f9a42');
+      rocks(ring(6, 4, 7.5, -0.3, 3.4), '#9a9488', false, true);
+      put(tuft(), vm(sac ? '#8ac8a0' : '#5fa84a'), ring(70, 2.4, 7, -0.3, 3.4), 0, 1, 0.15);
+      put(g('flower', () => merge([place(nonIdx(new T.CylinderGeometry(0.008, 0.008, 0.22, 3)), 0, 0.11, 0), place(blob(0.05, 0, 0.1, 81), 0, 0.24, 0, 1, 0.6, 1)])), vm(sac ? '#f0d0ff' : '#ffd86a', { emissive: sac ? '#a080c0' : '#ffb84a', emissiveIntensity: 0.25 }), ring(28, 2.6, 6.5, -0.3, 3.4), 0, 1, 0.1);
     } else if (env === 'cave') {
-      const rock = std({ color: '#5a5262', flatShading: true, roughness: 0.95 });
-      put(new T.DodecahedronGeometry(0.9, 0), rock, ring(18, 6.5, 10), 0.6, 1.6); put(new T.ConeGeometry(0.35, 1.6, 5), std({ color: '#8a7aa8', emissive: '#6a5aa8', emissiveIntensity: 0.6, flatShading: true }), ring(10, 5, 8), 0.8);
+      rocks(ring(16, 6, 10), '#6a6272');
+      const stal = g('stal', () => { const c = nonIdx(new T.ConeGeometry(0.32, 1.8, 9, 6)), p = c.attributes.position; c.translate(0, 0.9, 0);
+        for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = 1 + 0.18 * (hn3(p.getX(i) * 4, y * 3, p.getZ(i) * 4, 90) - 0.5) * 2; p.setX(i, p.getX(i) * k + 0.05 * Math.sin(y * 2)); p.setZ(i, p.getZ(i) * k); }
+        smoothNormals(c); return paint(c, (x, y) => { const s = 0.45 + 0.35 * y / 1.8; return [s, s, s]; }); });
+      put(stal, vm('#625a6e', { roughness: 0.8 }), ring(14, 4.5, 9.5, -0.2, 3.3), 0, 1, 0.15);
+      const crys = g('crys', () => { const parts = []; [[0, 0.9, 0, 0], [0.18, 0.6, 0.4, 0.1], [-0.16, 0.5, -0.45, -0.1], [0.05, 0.45, 0.15, 0.55]].forEach(([x, h, rz, rx], i) => { const c = nonIdx(new T.CylinderGeometry(0, 0.11, h, 6)); c.translate(0, h / 2, 0); parts.push(place(c, x, 0, (i % 2) * 0.08, 1, 1, 1, i, rz, rx)); });
+        const m = merge(parts); m.computeVertexNormals(); return paint(m, (x, y) => { const s = 0.7 + 0.5 * y; return [s, s, s]; }); });
+      put(crys, vm('#9a8ac8', { emissive: '#6a5ab8', emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.1 }), ring(9, 3.5, 7.5, -0.3, 3.4));
     } else if (env === 'snow') {
-      const pine = std({ color: '#2f5a4a', flatShading: true }), snow = std({ color: '#ffffff', flatShading: true });
-      const tr = ring(16, 7.5, 10.5); put(new T.ConeGeometry(0.9, 2.2, 7), pine, tr, 1.1); put(new T.ConeGeometry(0.55, 0.9, 7), snow, tr, 2.1);
-      put(new T.DodecahedronGeometry(0.4, 0), snow, ring(20, 3, 7, -0.3, 3.4), 0.15, 0.5);
+      trees('sapin', true, ring(18, 7.5, 10.5), '#2f5a4a', '#5a4a3e');
+      rocks(ring(8, 4, 8, -0.3, 3.4), '#8a8e98', true);
+      bushes(ring(10, 3.5, 7, -0.3, 3.4), '#3a6a52', true);
+      put(g('drift', () => paint(place(blob(0.5, 1, 0.12, 95), 0, 0, 0, 1, 0.28, 1), () => [1, 1, 1])), vm('#f4f8ff', { roughness: 0.7 }), ring(14, 2.8, 7, -0.3, 3.4), 0, 1, 0.04);
     } else if (env === 'water') {
-      put(new T.CylinderGeometry(0.5, 0.6, 0.3, 8), std({ color: '#8a7a6a', flatShading: true }), ring(10, 4, 8), 0.1);
+      rocks(ring(10, 4, 8.5), '#8a7a6a', false, true);
+      put(g('lily', () => { const c = nonIdx(new T.CircleGeometry(0.28, 14, 0.3, Math.PI * 2 - 0.4)); c.rotateX(-Math.PI / 2); c.translate(0, 0.02, 0); return paint(c, () => [1, 1, 1]); }), vm('#4a9a4a'), ring(16, 3, 7.5, -0.3, 3.4), 0, 1, 0.15);
+      put(tuft(), vm('#6a9a4a'), ring(24, 6, 9), 0, 2.2, 0.15);
     } else if (env === 'indoor') {
-      const col = std({ color: '#d8d0e8', roughness: 0.5 }); put(new T.CylinderGeometry(0.35, 0.4, 4, 12), col, ring(10, 7.5, 9), 2);
+      // colonnes : base, fût cannelé, chapiteau
+      const colG = g('column', () => { const shaft = nonIdx(new T.CylinderGeometry(0.3, 0.33, 3.4, 16, 1, true)), p = shaft.attributes.position;
+        for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 - 0.05 * Math.max(0, Math.cos(a * 8)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+        smoothNormals(shaft); shaft.translate(0, 2.05, 0);
+        const base = nonIdx(new T.BoxGeometry(0.85, 0.2, 0.85)); base.translate(0, 0.1, 0);
+        const torus = nonIdx(new T.CylinderGeometry(0.38, 0.42, 0.15, 16)); torus.translate(0, 0.27, 0);
+        const cap = nonIdx(new T.CylinderGeometry(0.46, 0.32, 0.25, 16)); cap.translate(0, 3.87, 0);
+        const ab = nonIdx(new T.BoxGeometry(0.95, 0.16, 0.95)); ab.translate(0, 4.07, 0);
+        const m = merge([base, torus, shaft, cap, ab]); return paint(m, (x, y) => { const s = 0.75 + 0.25 * Math.min(1, y / 4); return [s, s, s]; }); });
+      put(colG, vm('#d8d0e8', { roughness: 0.5 }), ring(10, 7.5, 9), 0, 1, 0.05);
+      put(g('vase', () => { const pts = [[0, 0], [0.18, 0], [0.22, 0.1], [0.3, 0.35], [0.22, 0.6], [0.16, 0.7], [0.2, 0.78]].map(([a, b]) => new T.Vector2(a, b)); return paint(nonIdx(new T.LatheGeometry(pts, 14)), (x, y) => [0.7 + y * 0.4, 0.7 + y * 0.4, 0.7 + y * 0.4]); }), vm('#c8a87a', { roughness: 0.6 }), ring(6, 5, 7), 0, 1, 0.08);
     }
   }
   const AF = [2.1, 0, -1.5], AP = [-1.8, 0, 1.9];
