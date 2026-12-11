@@ -49,6 +49,8 @@ La progression est enregistrée dans le navigateur (localStorage). Elle est prop
 - **Options** : IA experte, contraste élevé, sons écrits à l'écran, volumes de la musique et des sons, export et import de la sauvegarde
 - **Hors ligne** : une fois chargé en ligne, le jeu reste jouable sans connexion
 - **Casinos** : un casino dans chaque cité, au bas du vieux centre. Jetons au guichet (20 jetons offerts à la première visite, 30 par jour chez l'hôtesse), machines à sous « Graine d'Or » sur 1, 3 ou 5 lignes, vingt-et-un aux couleurs Feu, Eau, Flore et Foudre, roulette, et un comptoir des lots (objets rares, Éclos, et même un Éclos chromatique)
+- **Repaires** : dans une cité sur trois environ, le casino cache le repaire d'une faction (les restes de l'Ordre Éclipse dans les Quatre Terres, l'Ordre Racine à Éclosia, la Chaîne dans les Terres voisines). Un faux vigile garde une machine « hors service » ; derrière, un escalier mène aux sbires, à un lieutenant et au chef du repaire, qui peut rendre sa dernière créature colossale. Un coffre de jetons volés attend au fond
+- **Éclos Dominants** : près de chaque chemin du monde ouvert, un antre de lumière rouge abrite une créature géante, différente chaque jour. Aura qui augmente toutes ses statistiques, PV doublés, bouclier à mi-vie (chaque coup retire une couche, deux si c'est super efficace), double attaque, onde qui efface tes bonus, et 12 tours pour la vaincre. Une fois K.O., une seule Sphère pour la capturer, avec de très bons gènes
 
 ## Activer le lien du jeu (GitHub Pages)
 

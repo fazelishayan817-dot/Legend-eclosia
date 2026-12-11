@@ -54,6 +54,22 @@ const { chromium } = require('playwright');
     check('machines à sous : la maison garde un peu', gain / mise > 0.85 && gain / mise < 0.99);
     check('vingt-et-un : valeur des mains', CASINO.handVal([{ r: 0 }, { r: 12 }]).v === 21 && CASINO.handVal([{ r: 0 }, { r: 0 }, { r: 8 }]).v === 21 && CASINO.handVal([{ r: 9 }, { r: 9 }, { r: 1 }]).v === 22);
     check('roulette : 37 cases et paris', CASINO.WHEEL.length === 37 && new Set(CASINO.WHEEL).size === 37 && !CASINO.rbetWins(CASINO.RBETS[2], 0, 0) && CASINO.rbetWins(CASINO.RBETS[9], 17, 17));
+    // repaires sous certains casinos : machine secrète, sbires, chef, coffre, et un chemin jusqu'au chef
+    const L = [...REPAIRES.lairs()];
+    check('repaires : quelques casinos seulement', L.length >= 6 && L.length < cites.length / 2 && L.every(id => cites.includes(id)));
+    check('repaires : accès et chef', L.every(id => {
+      const c = getMap(id + '~casino'), m = getMap(id + '~repaire');
+      if (!c.warps.some(w => w.to === id + '~repaire') || !m.warps.some(w => w.to === id + '~casino')) return false;
+      if (m.npcs.filter(n => n.kind === 'trainer').length < 4 || !m.npcs.some(n => n.script === 'repChef') || !m.npcs.some(n => n.script === 'repCoffre')) return false;
+      const seen = new Set(['1,3']), q = [[1, 3]];
+      while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, k = nx + ',' + ny; if (seen.has(k) || nx < 0 || ny < 0 || nx >= m.w || ny >= m.h || SOLID.has(m.t[ny][nx]) || m.npcs.some(n => n.x === nx && n.y === ny && n.kind !== 'trainer')) continue; seen.add(k); q.push([nx, ny]); } }
+      return seen.has('13,8') && REPAIRES.mkTrainer(id, 'chef', 0).team.length === 5;
+    }));
+    // Éclos Dominants : un antre près de chaque chemin, espacés, PV doublés
+    const ow = ['solvene', 'brumaire'].map(r => getMap('mo_' + r));
+    check('antres des Dominants', ow.every(m => (m.dens || []).length >= 6 && m.dens.every(d => m.npcs.some(n => n.kind === 'dominant' && n.domKey === d.key))));
+    check('Dominant : espèce et niveau du jour', ow.every(m => m.dens.every(d => { const i = DOMINANTS.denInfo(d.key); return SP[i.sp] && i.lvl >= 5 && i.lvl <= 100; })));
+    { const mon = makeMon('rongeot', 20), base = maxHp(mon); mon._boss = DOMINANTS.HPX; check('Dominant : PV doublés', maxHp(mon) === base * 2); }
     return out;
   });
   let fail = 0;
