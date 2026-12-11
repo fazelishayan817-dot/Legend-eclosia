@@ -635,6 +635,12 @@
       for (let y = 0; y < Hw;) { const ch = 0.16 + r() * 0.1; for (let x = -r() * 0.3; x < Wu;) { const cw2 = 0.22 + r() * 0.32, base = st.dark ? ['#5e585c', '#6a6266', '#545056'] : ['#a8a090', '#b8ae9a', '#9a9488', '#c0b6a2', '#8e8a80'];
         R(x + 0.012, y + 0.012, cw2 - 0.024, ch - 0.024, vary(base[(r() * base.length) | 0], 0.16), 140 + (r() * 70 | 0)); x += cw2; } y += ch; }
       speck(w * h / 25, 0.18);
+    } else if (st.kind === 'appareil') {
+      // pierre de taille : grands blocs réguliers, joints fins
+      R(0, 0, Wu, Hw, dhex(st.col, 0.2), 70); const bh = 0.3, bl = 0.62;
+      for (let y = 0, row = 0; y < Hw; y += bh, row++) for (let x = -(row % 2) * bl / 2; x < Wu; x += bl) R(x + 0.01, y + 0.01, bl - 0.02, bh - 0.02, vary(st.col, 0.06), 160 + (r() * 20 | 0));
+      speck(w * h / 30, 0.08);
+      if (st.gold) { R(0, Hw - 0.12, Wu, 0.06, '#c9a845', 200); R(0, 0.3, Wu, 0.05, '#c9a845', 200); }
     } else if (st.kind === 'bois') {
       const ph = 0.14; R(0, 0, Wu, Hw, dhex(st.col, 0.3), 60);
       for (let y = 0; y < Hw; y += ph) { const col = vary(st.col, 0.08); R(0, y, Wu, ph, col);
@@ -670,8 +676,9 @@
     for (let i = 0; i < D.length; i += 4) { const r2 = D[i], g2 = D[i + 1], b2 = D[i + 2], mx = Math.max(r2, g2, b2), mn = Math.min(r2, g2, b2);
       const wall = D[i + 3] > 200 && mn > 168 && mx - mn < 52 && !(b2 > r2 + 30);
       if (wall) { D[i] = pat.data[i]; D[i + 1] = pat.data[i + 1]; D[i + 2] = pat.data[i + 2]; } else { hp.data[i] = hp.data[i + 1] = hp.data[i + 2] = 150; } }
+    const Hraw = mkCanvas(w, h); Hraw.getContext('2d').drawImage(Hc, 0, 0);
     f.putImageData(src, 0, 0); Hc.getContext('2d').putImageData(hp, 0, 0);
-    return { F, B: Hc, side: C };
+    return { F, B: Hc, side: C, sideB: Hraw };
   }
   // tuiles en relief (canal ou ardoise) sur un pan : rangées qui se chevauchent, teinte de chaque tuile un peu différente
   function roofTiles(D, colHex, kind, seed) {
@@ -758,8 +765,9 @@
     }
     // porte : auvent sur consoles et deux lanternes
     const doorTop = Math.min(D.Hw * 0.85, D.Hw * TS / D.wallHpx + 0.04);
-    add(box, rdark, 1.25, 0.06, 0.55, b.door[0], doorTop + 0.14, D.zf + 0.27, 0, 0, 0.28);
-    for (const s of [-0.5, 0.5]) add(box, post, 0.05, 0.22, 0.05, b.door[0] + s, doorTop + 0.02, D.zf + 0.12, 0, 0, -0.6, false);
+    const HV = D.HV || {}, plainAwning = !HV.veranda && !['shop', 'center', 'gym', 'league'].includes(b.kind);
+    if (plainAwning) { add(box, rdark, 1.25, 0.06, 0.55, b.door[0], doorTop + 0.14, D.zf + 0.27, 0, 0, 0.28);
+      for (const s of [-0.5, 0.5]) add(box, post, 0.05, 0.22, 0.05, b.door[0] + s, doorTop + 0.02, D.zf + 0.12, 0, 0, -0.6, false); }
     for (const s of [-0.72, 0.72]) { add(box, mat('lampF', { color: '#2c2c34', metalness: 0.6, roughness: 0.4 }), 0.13, 0.04, 0.13, b.door[0] + s, doorTop + 0.02, D.zf + 0.07, 0, 0, 0, false);
       add(box, lantern(), 0.1, 0.16, 0.1, b.door[0] + s, doorTop - 0.08, D.zf + 0.07, 0, 0, 0, false); }
     // encadrement de porte
@@ -773,25 +781,151 @@
       const t = 0.55, dz = D.Z - D.F, dy = D.Y1 - D.Y0, len = Math.hypot(dz, dy), ny = -dz / len, nz = dy / len;
       add(W.res.discG ||= new T.CircleGeometry(0.5, 28), std({ map: ctex(ec), transparent: true, roughness: 0.5 }), 0.8, 0.8, 1, D.cxm, D.Y0 + dy * t + ny * 0.1, D.F + dz * t + nz * 0.1, 0, 0, -Math.asin(ny), false);
     }
+    try { moreDetails(b, W, g, D, doorTop, { mat, bx, box, add, cyl, trim, rdark, post, glass, R2, fx, bw }); } catch (e) { console.warn('détails +', e); }
     // arènes et Ligue : colonnes de part et d'autre de l'entrée
     if (b.kind === 'gym' || b.kind === 'league') {
       const col = mat('column', { color: '#ece6dc', roughness: 0.55 });
       for (const s of [-0.95, 0.95]) { add(cyl, col, 0.24, D.Hw * 0.95, 0.24, b.door[0] + s, D.Hw * 0.475, D.zf + 0.2); add(bx, col, 0.34, 0.1, 0.34, b.door[0] + s, D.Hw * 0.95 + 0.05, D.zf + 0.2); add(bx, col, 0.34, 0.1, 0.34, b.door[0] + s, 0.05, D.zf + 0.2); }
     }
   }
+  // formes des maisons (étage, lucarnes, véranda) et signes des bâtiments publics
+  function moreDetails(b, W, g, D, doorTop, K) {
+    const { mat, bx, box, add, cyl, trim, rdark, post, glass, R2, fx, bw } = K, HV = D.HV || {}, wood = mat('deck', { color: '#9a7452', roughness: 0.85 });
+    const tileM = mat('tileFlat' + D.roofCol, { color: D.roofCol, roughness: 0.8 });
+    if (HV.etage) add(box, mat('band', { color: '#ece4d4', roughness: 0.7 }), bw + 0.06, 0.07, 0.09, D.cxm, D.Hw * HV.band - 0.02, D.zf + 0.045, 0, 0, 0, false);
+    // lucarnes sur le pan avant : petit mur, fenêtre, toit à deux pans
+    if (HV.lucarnes) {
+      const dz = D.Z - D.F, dy = D.Y1 - D.Y0, n = bw > 4.5 ? 2 : 1;
+      for (let k = 0; k < n; k++) {
+        const x = n === 1 ? D.cxm + 0.9 : D.cxm + (k ? 1.3 : -1.3), t0 = 0.22, zd = D.F + dz * t0, yb = D.Y0 + dy * t0, hh = 0.62, tt = Math.min(0.95, t0 + hh / dy), zt = D.F + dz * tt, dd = zd - zt + 0.05;
+        add(box, D.side, 0.78, hh + 0.12, dd, x, yb + (hh - 0.12) / 2, zd - dd / 2);
+        const pr = W.res.prism3 ||= (() => { const c = new T.CylinderGeometry(0.5, 0.5, 1, 3, 1); c.rotateX(Math.PI / 2); c.rotateZ(Math.PI); c.translate(0, 0.25, 0); return c; })();
+        add(pr, tileM, 1.08, 0.62, dd + 0.12, x, yb + hh - 0.01, zd - dd / 2 + 0.06);
+        add(box, rdark, 0.07, 0.07, dd + 0.14, x, yb + hh + 0.45, zd - dd / 2 + 0.06, 0, 0, Math.PI / 4);
+        const ww = 0.42, wh = 0.38, cy = yb + 0.34;
+        add(W.res.planeG ||= new T.PlaneGeometry(1, 1), glass, ww, wh, 1, x, cy, zd + 0.004, 0, 0, 0, false);
+        for (const s of [-1, 1]) add(box, trim, 0.05, wh + 0.05, 0.05, x + s * (ww / 2 + 0.02), cy, zd + 0.02, 0, 0, 0, false);
+        add(box, trim, ww + 0.1, 0.05, 0.05, x, cy + wh / 2 + 0.02, zd + 0.02, 0, 0, 0, false); add(box, trim, ww + 0.14, 0.05, 0.1, x, cy - wh / 2 - 0.02, zd + 0.04, 0, 0, 0, false);
+        add(box, trim, 0.025, wh, 0.02, x, cy, zd + 0.012, 0, 0, 0, false);
+      }
+    }
+    // véranda : plancher, poteaux, garde-corps, appentis
+    if (HV.veranda) {
+      const L = D.cxm - bw / 2 + 0.15, Rr = D.cxm + bw / 2 - 0.15, dep = 0.85, zz = D.zf + dep, top = Math.min(D.Hw * 0.92, doorTop + 0.42);
+      add(bx, wood, Rr - L + 0.1, 0.1, dep, (L + Rr) / 2, 0.05, D.zf + dep / 2);
+      const posts = [L, Rr]; for (let x = L + 1.1; x < Rr - 0.5; x += 1.1) if (Math.abs(x - b.door[0]) > 0.55) posts.push(x);
+      [b.door[0] - 0.5, b.door[0] + 0.5].forEach(x => posts.push(x));
+      const pm = mat('vpost', { color: '#f2eee4', roughness: 0.7 });
+      posts.forEach(x => add(box, pm, 0.08, top - 0.02, 0.08, x, top / 2, zz - 0.06));
+      const sp = posts.slice().sort((a, c) => a - c);
+      for (let i = 0; i < sp.length - 1; i++) { const a = sp[i], c = sp[i + 1]; if (a < b.door[0] && c > b.door[0]) continue;
+        add(box, pm, c - a, 0.05, 0.05, (a + c) / 2, 0.48, zz - 0.06, 0, 0, 0, false);
+        for (let x = a + 0.14; x < c - 0.08; x += 0.14) add(box, pm, 0.025, 0.36, 0.025, x, 0.29, zz - 0.06, 0, 0, 0, false); }
+      const ang = Math.atan2(0.22, dep + 0.15); add(box, tileM, Rr - L + 0.3, 0.06, dep + 0.25, (L + Rr) / 2, top + 0.13, D.zf + dep / 2 + 0.05, 0, 0, ang);
+      add(box, rdark, Rr - L + 0.32, 0.1, 0.04, (L + Rr) / 2, top + 0.02, zz + 0.12, 0, 0, 0, false);
+    }
+    // boutique : store rayé à lambrequin festonné et enseigne
+    if (b.kind === 'shop') {
+      const sc = mkCanvas(64, 32), x2 = sc.getContext('2d'); for (let i = 0; i < 8; i++) { x2.fillStyle = i % 2 ? '#fbf7ee' : D.roofCol; x2.fillRect(i * 8, 0, 8, 32); }
+      const stripe = mat('stripe' + D.roofCol, { map: ctex(sc), roughness: 0.9, side: T.DoubleSide });
+      const wdt = Math.min(bw - 0.4, 3.2), ang = 0.5;
+      add(box, stripe, wdt, 0.03, 0.8, b.door[0], doorTop + 0.22, D.zf + 0.36, 0, 0, ang);
+      const val = W.res.valG ||= (() => { const sh = new T.Shape(); sh.moveTo(0, 0); for (let i = 0; i <= 16; i++) { const x = i / 16; sh.lineTo(x, 0); } sh.lineTo(1, -0.1); for (let i = 16; i >= 0; i--) { const x = i / 16; sh.quadraticCurveTo(x + 1 / 32, -0.22, x, -0.1); } sh.lineTo(0, 0);
+        const gg = new T.ShapeGeometry(sh); gg.translate(-0.5, 0, 0); return gg; })();
+      add(val, stripe, wdt, 1, 1, b.door[0], doorTop + 0.03, D.zf + 0.72, 0, 0, 0, false);
+      const sgn = mkCanvas(128, 32), s2 = sgn.getContext('2d'); s2.fillStyle = '#3a2a1e'; s2.fillRect(0, 0, 128, 32); s2.fillStyle = '#f6d05a'; s2.font = 'bold 20px sans-serif'; s2.textAlign = 'center'; s2.textBaseline = 'middle'; s2.fillText('BOUTIQUE', 64, 17);
+      add(box, std({ map: ctex(sgn), roughness: 0.6 }), 1.5, 0.36, 0.05, b.door[0], D.Hw - 0.28, D.zf + 0.04, 0, 0, 0, false);
+    }
+    // centre de soins : marquise vitrée et caisson lumineux à croix
+    if (b.kind === 'center') {
+      const steel = mat('steel', { color: '#c8ccd2', metalness: 0.6, roughness: 0.35 });
+      add(bx, glass, 2.0, 0.05, 0.9, b.door[0], doorTop + 0.2, D.zf + 0.45);
+      add(box, steel, 2.04, 0.07, 0.06, b.door[0], doorTop + 0.18, D.zf + 0.9, 0, 0, 0, false);
+      for (const s of [-0.95, 0.95]) add(box, steel, 0.05, 0.05, 0.9, b.door[0] + s, doorTop + 0.18, D.zf + 0.45, 0, 0, 0, false);
+      const lc = mkCanvas(64, 64), l2 = lc.getContext('2d'); l2.fillStyle = '#ffffff'; l2.fillRect(0, 0, 64, 64); l2.fillStyle = '#e0505a'; l2.fillRect(24, 10, 16, 44); l2.fillRect(10, 24, 44, 16);
+      const lm = mat('cross', { map: ctex(lc), emissive: '#ffffff', emissiveMap: ctex(lc), emissiveIntensity: 0.35, roughness: 0.4 }); if (!W.lampHeads.includes(lm)) W.lampHeads.push(lm);
+      add(box, lm, 0.5, 0.5, 0.12, b.door[0] + 1.35, D.Hw - 0.35, D.zf + 0.08);
+    }
+    // labo : panneaux solaires et antenne parabolique
+    if (b.kind === 'lab') {
+      const dz = D.Z - D.Bk, dy = D.Y1 - D.Y0, ang = Math.atan2(dy, -dz), pc = mkCanvas(64, 32), p2 = pc.getContext('2d');
+      p2.fillStyle = '#1a2a4a'; p2.fillRect(0, 0, 64, 32); p2.strokeStyle = '#8a9ab8'; p2.lineWidth = 1; for (let x = 0; x <= 64; x += 8) { p2.beginPath(); p2.moveTo(x, 0); p2.lineTo(x, 32); p2.stroke(); } for (let y = 0; y <= 32; y += 8) { p2.beginPath(); p2.moveTo(0, y); p2.lineTo(64, y); p2.stroke(); }
+      const sol = mat('solar', { map: ctex(pc), metalness: 0.5, roughness: 0.25 });
+      const dzf = D.Z - D.F, angF = Math.atan2(dy, dzf);
+      const lenF = Math.hypot(dzf, dy), nyF = -dzf / lenF, nzF = dy / lenF, frame = mat('solarF', { color: '#c8ccd2', metalness: 0.6, roughness: 0.4 });
+      for (const s of [-1.4, 0, 1.4]) { if (Math.abs(s) > bw / 2 - 0.9) continue; const t = 0.42, px = D.cxm + s, py = D.Y0 + dy * t + nyF * 0.17, pz = D.F + dzf * t + nzF * 0.17;
+        add(box, frame, 1.28, 0.05, 0.86, px, py - nyF * 0.02, pz - nzF * 0.02, 0, 0, -angF); add(box, sol, 1.2, 0.03, 0.78, px, py + nyF * 0.02, pz + nzF * 0.02, 0, 0, -angF); }
+      const dish = W.res.dishG ||= new T.SphereGeometry(0.35, 16, 8, 0, Math.PI * 2, 0, 1.0);
+      add(cyl, mat('steel', { color: '#c8ccd2', metalness: 0.6, roughness: 0.35 }), 0.05, 0.5, 0.05, D.cxm + bw / 2 - 0.8, D.Y1 + 0.25, D.Z);
+      add(dish, mat('dish', { color: '#eef0f2', roughness: 0.4, side: T.DoubleSide }), 1, 1, 1, D.cxm + bw / 2 - 0.8, D.Y1 + 0.55, D.Z, 0.6, 0, -2.2);
+    }
+    // arène et Ligue : marches, bannières aux couleurs du type
+    if (b.kind === 'gym' || b.kind === 'league') {
+      const stoneM = mat('stairs', { color: '#d8d0c0', roughness: 0.85 });
+      for (let i = 0; i < 3; i++) add(bx, stoneM, 2.2 - i * 0.25, 0.08, 0.3 - i * 0.07 + 0.2, b.door[0], 0.04 + i * 0.08, D.zf + 0.32 - i * 0.07);
+      const bc = (TC && b.type && TC[b.type]) || b.emblem || (b.kind === 'league' ? '#c9a845' : '#5a7ad8');
+      const ban = mkCanvas(32, 96), x3 = ban.getContext('2d'); x3.fillStyle = bc; x3.fillRect(0, 0, 32, 84); x3.beginPath(); x3.moveTo(0, 84); x3.lineTo(16, 96); x3.lineTo(32, 84); x3.fill();
+      x3.fillStyle = 'rgba(255,255,255,.85)'; x3.beginPath(); x3.moveTo(16, 30); x3.lineTo(26, 42); x3.lineTo(16, 54); x3.lineTo(6, 42); x3.closePath(); x3.fill(); x3.fillStyle = '#c9a845'; x3.fillRect(0, 0, 32, 4); x3.fillRect(0, 78, 32, 3);
+      const bm = std({ map: ctex(ban), transparent: true, alphaTest: 0.5, roughness: 0.9, side: T.DoubleSide });
+      for (const s of [-1.9, 1.9]) if (Math.abs(s) < bw / 2 - 0.2) { add(W.res.planeG ||= new T.PlaneGeometry(1, 1), bm, 0.42, 1.2, 1, b.door[0] + s, D.Hw - 0.78, D.zf + 0.06, 0, 0, 0, false); add(cyl, mat('rod', { color: '#3a3438', metalness: 0.6 }), 0.03, 0.55, 0.03, b.door[0] + s, D.Hw - 0.16, D.zf + 0.07, 0, Math.PI / 2, 0, false); }
+    }
+  }
+  function flatMore(b, W, g, D, K) {
+    const { mat, bx, box, add, cyl, R2, bw, top, metal } = K;
+    if (b.kind === 'office') {
+      // ailettes verticales en aluminium sur la façade, hall vitré au pied
+      const fin = mat('fin', { color: '#c8d0dc', metalness: 0.7, roughness: 0.3 }), items = [];
+      for (let x = D.cxm - bw / 2 + 0.05; x <= D.cxm + bw / 2; x += 0.5) items.push([x, D.Hw / 2 + 0.3, D.zf + 0.04, 0, 1, 0.04, D.Hw - 0.6, 0.08]);
+      g.add(instanced(W.res.box, fin, items, false, true));
+      add(box, mat('lobby', { color: '#1a2a3a', metalness: 0.8, roughness: 0.08, envMap: envMap() }), bw - 0.3, 0.55, 0.02, D.cxm, 0.3, D.zf + 0.01, 0, 0, 0, false);
+    } else if (b.kind === 'factory') {
+      // toit en sheds : versants de tôle ondulée, verrières tournées vers l'arrière
+      const tc = mkCanvas(64, 64), t2 = tc.getContext('2d'); for (let x = 0; x < 64; x += 4) { t2.fillStyle = x % 8 ? '#9aa0a8' : '#7a8088'; t2.fillRect(x, 0, 4, 64); }
+      const tin = mat('tin', { map: ctex(tc), metalness: 0.5, roughness: 0.45, bumpMap: ctex(tc), bumpScale: 0.4 }), gl = mat('shedGlass', { color: '#8ab8d8', metalness: 0.5, roughness: 0.15, envMap: envMap(), emissive: '#ffd890', emissiveIntensity: 0 });
+      if (!W.windows.includes(gl)) W.windows.push(gl);
+      const n = Math.max(2, Math.round(D.depth / 1.1)), dz = D.depth / n, hh = 0.5;
+      for (let i = 0; i < n; i++) { const z0 = D.zf - i * dz, z1 = z0 - dz, len = Math.hypot(dz, hh), ang = Math.atan2(hh, dz);
+        add(box, tin, bw - 0.1, 0.04, len, D.cxm, top + hh / 2, (z0 + z1) / 2, 0, 0, ang);
+        add(box, gl, bw - 0.1, hh, 0.03, D.cxm, top + hh / 2, z1 + 0.015, 0, 0, 0, false); }
+      // tuyaux le long de la façade
+      const pipe = mat('pipe', { color: '#8a7a6a', metalness: 0.5, roughness: 0.5 });
+      add(cyl, pipe, 0.09, D.Hw - 0.2, 0.09, D.cxm - bw / 2 + 0.25, D.Hw / 2, D.zf + 0.08, 0, 0, 0, false);
+      add(cyl, pipe, 0.07, bw * 0.6, 0.07, D.cxm, D.Hw - 0.3, D.zf + 0.08, 0, Math.PI / 2, 0, false);
+    } else if (b.kind === 'casino') {
+      // marquise d'entrée bordée d'ampoules, guirlande d'ampoules au bord du toit
+      const bulb = mat('bulb', { color: '#fff0c0', emissive: '#ffc860', emissiveIntensity: 0.4, roughness: 0.3 }); if (!W.lampHeads.includes(bulb)) W.lampHeads.push(bulb);
+      const sph = W.res.bulbG ||= new T.SphereGeometry(0.04, 8, 6), items = [];
+      for (let x = D.cxm - bw / 2 + 0.1; x <= D.cxm + bw / 2; x += 0.2) items.push([x, D.Hw + 0.04, D.zf + 0.06]);
+      const cw2 = 2.4; for (let x = b.door[0] - cw2 / 2; x <= b.door[0] + cw2 / 2; x += 0.16) items.push([x, 1.12, D.zf + 1.02]);
+      for (let z = D.zf + 0.1; z <= D.zf + 1.02; z += 0.16) { items.push([b.door[0] - cw2 / 2, 1.12, z]); items.push([b.door[0] + cw2 / 2, 1.12, z]); }
+      g.add(instanced(sph, bulb, items, false, false));
+      add(bx, mat('marquee', { color: '#8a1a3a', roughness: 0.5 }), cw2, 0.16, 1.0, b.door[0], 1.24, D.zf + 0.52);
+      add(box, mat('gold', { color: '#c9a845', metalness: 0.8, roughness: 0.3 }), cw2 + 0.04, 0.05, 1.02, b.door[0], 1.34, D.zf + 0.52, 0, 0, 0, false);
+      const red = mat('carpet', { color: '#a01a2a', roughness: 0.9 }); add(box, red, 1.0, 0.02, 1.2, b.door[0], 0.01, D.zf + 0.6, 0, 0, 0, false);
+    } else if (b.kind === 'mall') {
+      // grande verrière d'entrée en avancée
+      const gl = mat('skyGlass2', { color: '#9fd4f0', roughness: 0.08, metalness: 0.4, envMap: envMap(), transparent: true, opacity: 0.5 }), fr = mat('mallFr', { color: '#e8ecf0', metalness: 0.5, roughness: 0.3 });
+      add(box, gl, 2.4, 1.3, 0.04, b.door[0], 0.75, D.zf + 0.9, 0, 0, 0, false);
+      for (const sxx of [-1.2, 1.2]) add(box, gl, 0.04, 1.3, 0.9, b.door[0] + sxx, 0.75, D.zf + 0.45, 0, 0, 0, false);
+      add(box, gl, 2.44, 0.04, 0.94, b.door[0], 1.42, D.zf + 0.45, 0, 0, 0, false);
+      for (const sxx of [-1.2, -0.4, 0.4, 1.2]) add(box, fr, 0.05, 1.42, 0.05, b.door[0] + sxx, 0.71, D.zf + 0.9, 0, 0, 0, false);
+      add(box, fr, 2.5, 0.06, 0.06, b.door[0], 1.42, D.zf + 0.9, 0, 0, 0, false);
+    }
+  }
   function flatDetails(b, W, g, D) {
     const { mat, bx, box, add, cyl } = detailKit(W, g), R2 = rng(hashStr('tour' + b.x + ',' + b.y)), bw = b.w - 0.06;
-    const ledge = mat('ledge' + b.kind, { color: b.kind === 'office' ? '#c8ccd4' : b.kind === 'factory' ? '#6a4a40' : '#ece4d4', roughness: 0.7, metalness: b.kind === 'office' ? 0.3 : 0 });
+    const ledge = mat('ledge' + b.kind, { color: b.kind === 'office' ? '#4a5568' : b.kind === 'factory' ? '#6a4a40' : '#ece4d4', roughness: 0.7, metalness: b.kind === 'office' ? 0.3 : 0 });
     // bandeaux entre les rangées de la façade
-    for (let i = 1; i < b.h; i++) add(box, ledge, bw + 0.08, 0.05, 0.1, D.cxm, D.Hw * i / b.h, D.zf + 0.04, 0, 0, 0, false);
+    if (b.kind !== 'office') for (let i = 1; i < b.h; i++) add(box, ledge, bw + 0.08, 0.05, 0.1, D.cxm, D.Hw * i / b.h, D.zf + 0.04, 0, 0, 0, false);
     // marquise d'entrée sur deux poteaux
     const rowH = D.Hw / b.h, dark = mat('canopy', { color: '#3a3e46', metalness: 0.5, roughness: 0.4 });
-    add(bx, dark, 1.9, 0.08, 0.85, b.door[0], rowH + 0.06, D.zf + 0.42);
-    for (const s of [-0.85, 0.85]) add(cyl, dark, 0.06, rowH + 0.06, 0.06, b.door[0] + s, (rowH + 0.06) / 2, D.zf + 0.8, 0, 0, 0, false);
+    if (b.kind === 'office' || b.kind === 'factory') { add(bx, dark, 1.9, 0.08, 0.85, b.door[0], rowH + 0.06, D.zf + 0.42);
+      for (const s of [-0.85, 0.85]) add(cyl, dark, 0.06, rowH + 0.06, 0.06, b.door[0] + s, (rowH + 0.06) / 2, D.zf + 0.8, 0, 0, 0, false); }
     // toit : groupes de climatisation, réservoir d'eau, verrières ou bouches d'aération
     const top = D.Hw + 0.02, metal = mat('roofMetal', { color: '#b8bcc4', metalness: 0.4, roughness: 0.5 }), fan = mat('fan', { color: '#3a3e46', roughness: 0.6 });
     const spot = () => [D.cxm + (R2() - 0.5) * (bw - 1.2), D.zb + 0.5 + R2() * Math.max(0.1, D.depth - 1)];
-    for (let k = 0; k < 2 + Math.floor(R2() * 2); k++) { const [x, z] = spot(); add(bx, metal, 0.55, 0.32, 0.4, x, top + 0.16, z); add(cyl, fan, 0.3, 0.03, 0.3, x, top + 0.33, z, 0, 0, 0, false); }
+    for (let k = 0; k < (b.kind === 'factory' ? 0 : 2 + Math.floor(R2() * 2)); k++) { const [x, z] = spot(); add(bx, metal, 0.55, 0.32, 0.4, x, top + 0.16, z); add(cyl, fan, 0.3, 0.03, 0.3, x, top + 0.33, z, 0, 0, 0, false); }
+    try { flatMore(b, W, g, D, { mat, bx, box, add, cyl, R2, bw, top, metal }); } catch (e) { console.warn('immeuble +', e); }
     if (b.kind === 'office') {
       const [x, z] = spot(), wood = mat('tank', { color: '#7a5a3e', roughness: 0.85 });
       for (const [dx, dz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) add(cyl, metal, 0.05, 0.5, 0.05, x + dx, top + 0.25, z + dz, 0, 0, 0, false);
@@ -799,7 +933,7 @@
     } else if (b.kind === 'mall') {
       const glass = mat('skyGlass', { color: '#9fd4f0', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.55 });
       for (let k = 0; k < 2; k++) add(W.res.prismG ||= (() => { const p = new T.CylinderGeometry(0.5, 0.5, 1, 3, 1); p.rotateZ(Math.PI / 2); return p; })(), glass, Math.min(2.5, bw * 0.3), 0.5, 0.7, D.cxm + (k ? 1 : -1) * bw * 0.22, top + 0.18, D.zb + D.depth * 0.5);
-    } else if (b.kind === 'factory') {
+    } else if (b.kind === 'factory' && false) {
       for (let k = 0; k < 3; k++) { const [x, z] = spot(); add(cyl, metal, 0.18, 0.5, 0.18, x, top + 0.25, z); add(W.res.ventCap ||= new T.ConeGeometry(0.16, 0.14, 10), metal, 1, 1, 1, x, top + 0.56, z); }
     }
   }
@@ -808,14 +942,23 @@
     const S = 2, cw = b.w * TS * S, chh = b.h * TS * S, full = mkCanvas(cw, chh), fx = full.getContext('2d');
     fx.scale(S, S); fx.translate(-b.x * TS, -b.y * TS); drawBuilding(fx, b);
     const roofPx = Math.round(b.h * TS * 0.52) * S;                       // même proportion que drawBuilding
-    const wallC = mkCanvas(cw, chh - roofPx + 4 * S), wx = wallC.getContext('2d'); wx.drawImage(full, 0, roofPx - 4 * S, cw, wallC.height, 0, 0, cw, wallC.height);
+    let wallC = mkCanvas(cw, chh - roofPx + 4 * S), wx = wallC.getContext('2d'); wx.drawImage(full, 0, roofPx - 4 * S, cw, wallC.height, 0, 0, cw, wallC.height);
+    // maisons : plusieurs formes (étage, lucarnes, véranda)
+    const hv = hashStr('forme' + (W.map.id || '') + b.x + ',' + b.y) % 6, isHouse = b.kind === 'house' || b.kind === 'home';
+    const HV = { etage: isHouse && (hv === 1 || hv === 4 || hv === 5), lucarnes: isHouse && (hv === 2 || hv === 4), veranda: isHouse && (hv === 3 || hv === 5) };
+    const H0px = wallC.height;
+    if (HV.etage) { const ext = 14 * S, w2 = mkCanvas(cw, wallC.height + ext), x2 = w2.getContext('2d'); x2.drawImage(wallC, 0, 0, cw, 18 * S, 0, 0, cw, 18 * S); x2.drawImage(wallC, 0, 4 * S, cw, wallC.height - 4 * S, 0, 18 * S, cw, wallC.height - 4 * S);
+      { const dc = b.door[0] - b.x, sc = dc > 0 ? dc - 1 : dc + 1, cs = TS * S; x2.drawImage(wallC, sc * cs, 4 * S, cs, 14 * S, dc * cs, 4 * S, cs, 14 * S); } wallC = w2; wx = x2; HV.band = 1 - 18 * S / w2.height; }
+    const hk = wallC.height / H0px;
     const roofC = mkCanvas(cw, roofPx), rx = roofC.getContext('2d'); rx.drawImage(full, 0, 0, cw, roofPx, 0, 0, cw, roofPx);
     // carte d'émission : seulement les vitres
     const em = mkCanvas(wallC.width, wallC.height), ex = em.getContext('2d'), id = wx.getImageData(0, 0, wallC.width, wallC.height), od = ex.createImageData(wallC.width, wallC.height);
     for (let i = 0; i < id.data.length; i += 4) { const r = id.data[i], g = id.data[i + 1], bl = id.data[i + 2]; const glass = bl > 180 && g > 150 && r < 190 && bl > r + 40; od.data[i] = glass ? 255 : 0; od.data[i + 1] = glass ? 200 : 0; od.data[i + 2] = glass ? 120 : 0; od.data[i + 3] = 255; }
     ex.putImageData(od, 0, 0);
     const wall = b.kind === 'gym' || b.kind === 'league' ? '#e8e2d8' : '#f2ead8';
-    const Hw0 = Math.max(1.1, b.h * 0.5), restyle = !['casino', 'gym', 'league'].includes(b.kind), st = wallStyle(b, W.map);
+    const Hw0 = Math.max(1.1, b.h * 0.5) * hk, restyle = b.kind !== 'casino';
+    const st = b.kind === 'gym' ? { kind: 'appareil', col: '#e2d8c6', seed: hashStr('g' + b.x) } : b.kind === 'league' ? { kind: 'appareil', col: '#f0eadf', gold: true, seed: 7 }
+      : b.kind === 'center' ? { kind: 'crepi', col: '#f6f4ee', seed: hashStr('c' + b.x) } : b.kind === 'lab' ? { kind: 'crepi', col: '#f0f2f2', seed: 3 } : wallStyle(b, W.map);
     let RS2 = null; try { if (restyle) RS2 = restyleFacade(wallC, st, b.w - 0.06, Hw0); } catch (e) { console.warn('mur', e); }
     const front = std({ map: ctex(RS2 ? RS2.F : wallC), emissiveMap: ctex(em), emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.88 });
     if (RS2) { front.bumpMap = ctex(RS2.B); front.bumpScale = st.kind === 'crepi' ? 0.12 : 0.45; }
@@ -823,8 +966,8 @@
     // côtés : mur uni avec soubassement
     const sideC = mkCanvas(64, 64), sx = sideC.getContext('2d'); sx.fillStyle = wall; sx.fillRect(0, 0, 64, 64); sx.fillStyle = '#d8ccb4'; sx.fillRect(0, 52, 64, 12); sx.fillStyle = 'rgba(0,0,0,.06)'; for (let y = 8; y < 52; y += 10) sx.fillRect(0, y, 64, 1);
     const rep = t => { t.wrapS = T.RepeatWrapping; t.repeat.x = Math.max(1.2, b.h - 1.2) / (b.w - 0.06); return t; };
-    const side = RS2 ? std({ map: rep(ctex(RS2.side)), bumpMap: rep(ctex(RS2.B)), bumpScale: st.kind === 'crepi' ? 0.12 : 0.45, roughness: 0.9 }) : std({ map: ctex(sideC), roughness: 0.9 });
-    const depth = Math.max(1.2, b.h - 1.2), Hw = Math.max(1.1, b.h * 0.5), x0 = b.x - 0.5, cxm = b.x + b.w / 2 - 0.5, zf = b.y - 0.5 + depth, zb = b.y - 0.5;
+    const side = RS2 ? std({ map: rep(ctex(RS2.side)), bumpMap: rep(ctex(RS2.sideB)), bumpScale: st.kind === 'crepi' ? 0.12 : 0.45, roughness: 0.9 }) : std({ map: ctex(sideC), roughness: 0.9 });
+    const depth = Math.max(1.2, b.h - 1.2), Hw = Math.max(1.1, b.h * 0.5) * hk, x0 = b.x - 0.5, cxm = b.x + b.w / 2 - 0.5, zf = b.y - 0.5 + depth, zb = b.y - 0.5;
     const g = new T.Group();
     const body = new T.Mesh(new T.BoxGeometry(b.w - 0.06, Hw, depth), [side, side, side, side, front, side]); body.position.set(cxm, Hw / 2, zb + depth / 2); body.castShadow = body.receiveShadow = true; g.add(body);
     // toit à deux pans (faîtage parallèle à la façade), débord de 0.25
@@ -849,8 +992,39 @@
     // marche devant la porte
     const step = new T.Mesh(W.res.box ||= new T.BoxGeometry(1, 1, 1), W.res.stepM ||= std({ color: '#b8ad9c', roughness: 0.9 })); step.scale.set(1.1, 0.08, 0.35); step.position.set(b.door[0], 0.04, zf + 0.18); step.receiveShadow = true; g.add(step);
     if (b.kind === 'gym' || b.kind === 'league') { const gem = new T.Mesh(new T.OctahedronGeometry(0.32), std({ color: '#ffffff', emissive: TC && b.type && TC[b.type] ? TC[b.type] : '#9a7aff', emissiveIntensity: 1.2 })); gem.position.set(cxm, Y1 + 0.5, Z); gem.userData.spin = 1; g.add(gem); W.spin.push(gem); }
-    try { houseDetails(b, W, g, { cxm, zf, zb, depth, Hw, Y0, Y1, Z, L, R, F, Bk, roofC, od, wall, wallHpx: wallC.height / S, st, tiled: b.kind !== 'casino', roofPx: roofPx / S }); } catch (e) { console.warn('détails maison', e); }
+    try { houseDetails(b, W, g, { cxm, zf, zb, depth, Hw, Y0, Y1, Z, L, R, F, Bk, roofC, od, wall, wallHpx: wallC.height / S, st, tiled: b.kind !== 'casino', roofPx: roofPx / S, HV, side, roofCol }); } catch (e) { console.warn('détails maison', e); }
     return g;
+  }
+  // flancs des grands bâtiments : dessinés à l'échelle de la face (wu × hu unités), avec carte d'émission pour la nuit
+  function flatSide(b, wu, hu, seed) {
+    const k = 48, w = Math.min(1024, Math.max(32, Math.round(wu * k))), h = Math.min(1024, Math.max(32, Math.round(hu * k))), sx = w / wu, sy = h / hu;
+    const C = mkCanvas(w, h), c = C.getContext('2d'), E = mkCanvas(w, h), e = E.getContext('2d'), r = rng(seed);
+    e.fillStyle = '#000'; e.fillRect(0, 0, w, h);
+    const R = (x, y, ww, hh, col, cx = c) => { cx.fillStyle = col; cx.fillRect(x * sx, h - (y + hh) * sy, ww * sx, hh * sy); };
+    if (b.kind === 'office') {
+      R(0, 0, wu, hu, '#2a3a52'); const fh = 0.55;
+      for (let y = 0.1; y < hu - 0.2; y += fh) { R(0, y, wu, 0.12, '#8a96a8');
+        for (let x = 0.05; x < wu - 0.1; x += 0.42) { const lit = r() < 0.45, g2 = c.createLinearGradient(0, h - (y + fh) * sy, 0, h - (y + 0.12) * sy); g2.addColorStop(0, '#5a7aa0'); g2.addColorStop(1, '#2e4466');
+          c.fillStyle = g2; c.fillRect((x + 0.03) * sx, h - (y + fh - 0.02) * sy, 0.36 * sx, (fh - 0.16) * sy); if (lit) R(x + 0.03, y + 0.14, 0.36, fh - 0.16, r() < 0.5 ? '#ffe2a0' : '#fff2d0', e); } }
+      for (let x = 0.05; x < wu; x += 0.42) R(x, 0, 0.03, hu, '#b8c2d0');
+    } else if (b.kind === 'mall') {
+      R(0, 0, wu, hu, '#ece6da'); for (let x = 0.6; x < wu; x += 0.6) R(x, 0, 0.02, hu, 'rgba(0,0,0,.08)');
+      R(0, hu - 0.35, wu, 0.22, '#2a9a6a'); R(0, 0, wu, 0.18, '#b8b0a2');
+      for (let x = 0.5; x < wu - 0.9; x += 1.6) { R(x, 0.5, 0.9, 0.7, '#7aa8c8'); R(x + 0.02, 0.52, 0.86, 0.66, '#a8d0ea'); R(x + 0.04, 0.54, 0.82, 0.62, '#ffe8b8', e); }
+    } else if (b.kind === 'factory') {
+      const st = { kind: 'brique', seed }, P = wallPattern(w, h, sx, sy, st, hu, wu); c.drawImage(P.C, 0, 0);
+      for (let x = 0.4; x < wu - 0.5; x += 0.9) { R(x, hu - 0.75, 0.55, 0.4, '#3a3e46'); R(x + 0.03, hu - 0.72, 0.49, 0.34, '#8ab8d8'); R(x + 0.03, hu - 0.72, 0.49, 0.34, '#ffd890', e); R(x - 0.02, hu - 0.78, 0.59, 0.05, '#d8ccb8'); }
+      R(wu - 0.2, 0, 0.06, hu, '#6a6e76');
+    } else if (b.kind === 'casino') {
+      R(0, 0, wu, hu, '#3a1a4a'); for (let x = 0.15; x < wu; x += 0.9) { R(x, 0, 0.12, hu, '#c9a845'); for (let y = 0.3; y < hu - 0.2; y += 0.3) { c.fillStyle = '#ffe8a0'; c.beginPath(); c.arc((x + 0.06) * sx, h - y * sy, 2.5, 0, 7); c.fill(); e.fillStyle = '#ffd070'; e.beginPath(); e.arc((x + 0.06) * sx, h - y * sy, 3, 0, 7); e.fill(); } }
+      R(0, hu - 0.2, wu, 0.12, '#c9a845'); R(0, 0, wu, 0.15, '#2a1030');
+    } else { R(0, 0, wu, hu, b.side || '#e6dccb'); }
+    return { C, E };
+  }
+  function flatSideMat(b, W, wu, hu, seed) {
+    const { C, E } = flatSide(b, wu, hu, seed), glassy = b.kind === 'office';
+    const m = std({ map: ctex(C), emissive: '#ffffff', emissiveMap: ctex(E), emissiveIntensity: 0, roughness: glassy ? 0.22 : 0.85, metalness: glassy ? 0.45 : 0, envMap: glassy ? envMap() : null, bumpMap: b.kind === 'factory' ? ctex(C) : null, bumpScale: 0.3 });
+    W.windows.push(m); return m;
   }
   // tours de bureaux, centres commerciaux, usines : volume haut, toit plat, façade dessinée en 2D
   function buildFlat(b, W) {
@@ -871,7 +1045,9 @@
     const top = std({ map: ctex(tc), roughness: 0.9 });
     const depth = Math.max(1.2, b.h - 1.2), Hw = b.floors || Math.max(1.4, b.h * 0.55), cxm = b.x + b.w / 2 - 0.5, zb = b.y - 0.5, zf = zb + depth;
     const g = new T.Group();
-    const body = new T.Mesh(new T.BoxGeometry(b.w - 0.06, Hw, depth), [side, side, top, side, front, side]); body.position.set(cxm, Hw / 2, zb + depth / 2); body.castShadow = body.receiveShadow = true; g.add(body);
+    let sideM = side, backM = side; try { sideM = flatSideMat(b, W, depth, Hw, hashStr('s' + b.x + b.y)); backM = flatSideMat(b, W, b.w - 0.06, Hw, hashStr('k' + b.x + b.y)); } catch (e) { console.warn('flancs', e); }
+    if (b.kind === 'office') { front.envMap = envMap(); front.metalness = 0.35; front.roughness = 0.25; }
+    const body = new T.Mesh(new T.BoxGeometry(b.w - 0.06, Hw, depth), [sideM, sideM, top, side, front, backM]); body.position.set(cxm, Hw / 2, zb + depth / 2); body.castShadow = body.receiveShadow = true; g.add(body);
     W.res.rimM ||= std({ color: '#5a5a62', roughness: 0.8 }); const bx3 = W.res.box ||= new T.BoxGeometry(1, 1, 1);
     for (const [sx, sz, px, pz] of [[b.w + 0.05, 0.1, cxm, zb], [b.w + 0.05, 0.1, cxm, zb + depth], [0.1, depth, cxm - b.w / 2 + 0.02, zb + depth / 2], [0.1, depth, cxm + b.w / 2 - 0.02, zb + depth / 2]]) { const r = new T.Mesh(bx3, W.res.rimM); r.scale.set(sx, 0.16, sz); r.position.set(px, Hw + 0.08, pz); g.add(r); }
     if (b.kind === 'factory') {   // cheminées
