@@ -6,7 +6,7 @@
    une usine et un quartier d'affaires. Plus l'histoire avance (badges),
    plus la ville s'étend : nouveaux lotissements, tours, parc, entrepôt.
    ============================================================ */
-const CITY_W = 54, CITY_H = 42;
+const CITY_W = 100, CITY_H = 80;   // environ 150 m × 120 m (1 case ≈ 1,5 m)
 function isCity(id) { const d = TOWNS[id], r = REGION_OF[id] || ''; return !!(d && !d.special && (r === 'solvene' || r === 'brumaire' || /^qt\d$/.test(r))); }
 function cityDims(id) { return isCity(id) ? [CITY_W, CITY_H] : [28, 22]; }
 function cityStage() { const b = G && G.badges ? G.badges.filter(Boolean).length : 0; return b >= 10 ? 3 : b >= 5 ? 2 : b >= 2 ? 1 : 0; }
@@ -131,13 +131,15 @@ function expandCity(id, m) {
     sign(3, 33, `Parc de ${cityName}. Merci de ne pas nourrir les Éclos sauvages.`);
   });
   lot(3, () => { place('office', 43, 33, 4, 6, Object.assign({ floors: tall(4), name: `Tour Horizon` }, flat)); place('office', 48, 34, 3, 5, Object.assign({ floors: tall(3.2), name: `Tour Lumière` }, flat)); hline(39, 40, 51); }, [43, 33, 50, 38, 'deux tours de bureaux']);
+  // ---------- nouveaux quartiers : la cité fait maintenant environ 150 m de large ----------
+  newDistricts(id, m, { t, W, H, R, place, pave, hline, vline, sign, cityName, bio, tall, flat });
   // réverbères le long des avenues
   for (let x = W0; x < W - 3; x += 5) for (const y of [9, 12]) if (t[y][x] === '.') t[y][x] = 'L';
-  for (let y = H0; y < H - 3; y += 5) for (const x of [12, 15]) if (t[y][x] === '.') t[y][x] = 'L';
-  for (let x = 4; x < W - 3; x += 6) for (const y of [30, 33]) if (t[y][x] === '.') t[y][x] = 'L';
+  for (let y = H0; y < H - 3; y += 5) for (const x of [12, 15, 69, 72]) if (t[y][x] === '.') t[y][x] = 'L';
+  for (let x = 4; x < W - 3; x += 6) for (const y of [30, 33, 53, 56, 69, 72]) if (t[y][x] === '.') t[y][x] = 'L';
   // un peu de verdure dans les espaces libres
   const isLane = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const c = t[y + dy] && t[y + dy][x + dx]; return c === ',' || c === 'D' || c === '='; });
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 260 * (W * H) / (54 * 42); i++) {
     const x = ri(R, 2, W - 3), y = ri(R, 2, H - 3); if ((x < W0 && y < H0) || t[y][x] !== '.') continue;
     if (!isLane(x, y) && R() < 0.35) t[y][x] = 'T'; else if (R() < 0.5) t[y][x] = 'f';
   }
@@ -157,6 +159,75 @@ function expandCity(id, m) {
    Galeries et lotissements changent de côté. Le vieux centre, les avenues qui mènent aux sorties
    et l'orientation des façades (porte au sud) ne bougent pas. */
 const CITY_ZONES = [[28, 51, 2, 30], [16, 51, 33, 39], [2, 26, 23, 30]];
+/* Quartiers neufs autour du centre : avenues en grille, puis chaque îlot devient
+   un lotissement, un parc, une place, un pôle de bureaux ou une zone d'activités. */
+const CITY_AVENUES = { rows: [10, 11, 31, 32, 54, 55, 70, 71], cols: [13, 14, 40, 41, 70, 71] };
+function newDistricts(id, m, C) {
+  const { t, W, H, R, place, pave, hline, vline, sign, cityName, bio, tall, flat } = C;
+  if (W < 90) return;
+  hline(54, 2, W - 3); hline(55, 2, W - 3); hline(70, 2, W - 3); hline(71, 2, W - 3);
+  vline(70, 2, H - 3); vline(71, 2, H - 3);
+  m.avenues = CITY_AVENUES;
+  const free = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = t[y] && t[y][x]; if (c !== '.' && c !== 'T' && c !== 'f') return false; } return true; };
+  const blocks = [
+    [53, 2, 68, 8], [73, 2, 97, 8], [53, 13, 68, 29], [73, 13, 97, 29], [53, 34, 68, 52], [73, 34, 97, 52],
+    [2, 42, 11, 52], [16, 42, 38, 52], [43, 42, 51, 52],
+    [2, 57, 11, 68], [16, 57, 38, 68], [43, 57, 68, 68], [73, 57, 97, 68],
+    [2, 73, 11, 76], [16, 73, 38, 76], [43, 73, 68, 76], [73, 73, 97, 76],
+  ];
+  const kinds = ['res', 'res', 'res', 'parc', 'res', 'place', 'res', 'bureaux', 'res', 'activites'];
+  let n = hashStr(id + ':quartiers');
+  const houses = (x0, y0, x1, y1) => {
+    for (let y = y0; y + 3 <= y1; y += 4) {
+      for (let x = x0 + 1; x + 3 <= x1; x += 5) if (free(x, y, x + 3, y + 2)) {
+        if (hashStr(id + ':jardin' + x + ',' + y) % 6 === 0) { const G = ['TffT', 'f~~f', 'ffff']; for (let yy = 0; yy < 3; yy++) for (let xx = 0; xx < 4; xx++) t[y + yy][x + xx] = G[yy][xx]; }
+        else place('res', x, y, 4, 3);
+      }
+      hline(y + 3, x0 - 1, x1 + 1);
+    }
+    if (x1 - x0 > 16) { const mx = x0 + 5 * Math.floor((x1 - x0) / 10); vline(mx, y0, y1); }
+  };
+  const parc = (x0, y0, x1, y1) => {
+    for (let x = x0; x <= x1; x++) { pave(x, y0); pave(x, y1); } for (let y = y0; y <= y1; y++) { pave(x0, y); pave(x1, y); }
+    const cx = (x0 + x1) >> 1, cy = (y0 + y1) >> 1; hline(cy, x0, x1); vline(cx, y0, y1);
+    for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 3; x <= cx + 3; x++) if (t[y] && x > x0 && x < x1 && y > y0 && y < y1) t[y][x] = Math.abs(x - cx) <= 2 && Math.abs(y - cy) <= 1 ? '~' : 's';
+    for (let y = y0 + 1; y < y1; y++) for (let x = x0 + 1; x < x1; x++) if (t[y][x] === '.') { const r = R(); t[y][x] = r < 0.3 ? 'T' : r < 0.5 ? 'f' : '.'; }
+    sign(x0 + 1, y1 - 1, `Parc de ${cityName}. Le dimanche, tout le quartier vient pique-niquer au bord du bassin.`);
+  };
+  const placeQ = (x0, y0, x1, y1) => {   // place du marché : allées pavées, carrés plantés, fontaine au centre
+    const cx = (x0 + x1) >> 1, cy = (y0 + y1) >> 1;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const edge = y === y0 || y === y1 || x === x0 || x === x1, cross = Math.abs(x - cx) <= 1 || Math.abs(y - cy) <= 1, ring = Math.abs(x - cx) <= 4 && Math.abs(y - cy) <= 3;
+      if (edge || cross || ring) pave(x, y);
+      else t[y][x] = (x - x0) % 3 === 1 && (y - y0) % 3 === 1 ? 'T' : R() < 0.35 ? 'f' : '.';
+    }
+    for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 2; x <= cx + 2; x++) t[y][x] = Math.abs(x - cx) <= 1 && y === cy ? '~' : 's';
+    t[cy][cx - 2] = '~'; t[cy][cx + 2] = '~';
+    for (const [x, y] of [[cx - 4, cy - 3], [cx + 4, cy - 3], [cx - 4, cy + 3], [cx + 4, cy + 3]]) if (t[y][x] === ',') t[y][x] = 'L';
+    sign(cx - 2, cy + 3, `Place du Marché de ${cityName}. La fontaine date de la fondation de la ville.`);
+  };
+  const bureaux = (x0, y0, x1, y1) => {
+    for (let x = x0 + 1; x + 4 <= x1; x += 6) { const h = Math.min(7, y1 - y0 - 1); if (h >= 5 && free(x, y0, x + 3, y0 + h - 1)) { place('office', x, y0, 4, h, Object.assign({ floors: tall(3.4 + (x % 3)), name: `Tour ${['Azur', 'Boréale', 'Opale', 'Orée', 'Sève', 'Cristal'][(x + y0) % 6]}` }, flat)); } }
+    hline(Math.min(y1, y0 + 7), x0 - 1, x1 + 1);
+    houses(x0, y0 + 9, x1, y1);
+  };
+  const activites = (x0, y0, x1, y1) => {
+    const fx = x0 + 1, fy = y0; if (x1 - x0 >= 11 && y1 - y0 >= 6 && free(fx, fy, fx + 8, fy + 4)) place('factory', fx, fy, 9, 5, Object.assign({ floors: 2, name: `Entrepôts de ${cityName}`, depot: 1 }, flat));
+    hline(fy + 5, x0 - 1, x1 + 1);
+    houses(fx + 10 < x1 - 4 ? fx + 10 : x0, fx + 10 < x1 - 4 ? y0 : y0 + 7, x1, y1);
+  };
+  blocks.forEach(([x0, y0, x1, y1], i) => {
+    if (x1 >= W - 2 || y1 >= H - 2) return;
+    let k = kinds[(n + i * 7) % kinds.length];
+    if (y1 - y0 < 6 && k !== 'res') k = 'res';
+    if (k === 'res') houses(x0, y0, x1, y1);
+    else if (k === 'parc') parc(x0, y0, x1, y1);
+    else if (k === 'place') placeQ(x0, y0, x1, y1);
+    else if (k === 'bureaux') bureaux(x0, y0, x1, y1);
+    else activites(x0, y0, x1, y1);
+  });
+  sign(72, 12, `${cityName} : quartiers de l'Est. Lotissements, parc et place du marché.`);
+}
 function cityVariant(id, m) {
   const v = hashStr(id + ':plan2') % 8; if (!v) return;
   CITY_ZONES.forEach((z, i) => { if (v & (1 << i)) mirrorZone(id, m, ...z); });
