@@ -45,6 +45,15 @@ const { chromium } = require('playwright');
     const s = parseCode(exportCode()); check('export / import', s.name === 'Test' && s.party.length === G.party.length);
     // résumé : talent, nature, amitié
     check('résumé', /Talent/.test(summaryDetails(G.party[0])) && /Nature/.test(summaryDetails(G.party[0])));
+    // casinos : un dans chaque cité, salle de jeu, machines à sous équilibrées, vingt-et-un et roulette
+    const cites = Object.keys(TOWNS).filter(isCity);
+    check('casino dans chaque cité', cites.every(id => getMap(id).buildings.some(b => b.kind === 'casino')));
+    check('salle du casino', cites.every(id => { const m = getMap(id + '~casino'); return m && m.sub === 'casino' && m.warps.some(w => w.exit); }));
+    let mise = 0, gain = 0;
+    for (let i = 0; i < 200000; i++) { mise += 5; gain += CASINO.slotResult([0, 1, 2].map(() => Math.floor(Math.random() * 20)), 5).total; }
+    check('machines à sous : la maison garde un peu', gain / mise > 0.85 && gain / mise < 0.99);
+    check('vingt-et-un : valeur des mains', CASINO.handVal([{ r: 0 }, { r: 12 }]).v === 21 && CASINO.handVal([{ r: 0 }, { r: 0 }, { r: 8 }]).v === 21 && CASINO.handVal([{ r: 9 }, { r: 9 }, { r: 1 }]).v === 22);
+    check('roulette : 37 cases et paris', CASINO.WHEEL.length === 37 && new Set(CASINO.WHEEL).size === 37 && !CASINO.rbetWins(CASINO.RBETS[2], 0, 0) && CASINO.rbetWins(CASINO.RBETS[9], 17, 17));
     return out;
   });
   let fail = 0;

@@ -48,6 +48,7 @@ La progression est enregistrée dans le navigateur (localStorage). Elle est prop
 - **Rencontres selon l'heure** : plus de créatures Ombre et Esprit la nuit, plus de Lumière et Flore le jour
 - **Options** : IA experte, contraste élevé, sons écrits à l'écran, volumes de la musique et des sons, export et import de la sauvegarde
 - **Hors ligne** : une fois chargé en ligne, le jeu reste jouable sans connexion
+- **Casinos** : un casino dans chaque cité, au bas du vieux centre. Jetons au guichet (20 jetons offerts à la première visite, 30 par jour chez l'hôtesse), machines à sous « Graine d'Or » sur 1, 3 ou 5 lignes, vingt-et-un aux couleurs Feu, Eau, Flore et Foudre, roulette, et un comptoir des lots (objets rares, Éclos, et même un Éclos chromatique)
 
 ## Activer le lien du jeu (GitHub Pages)
 
