@@ -99,17 +99,20 @@ function expandCity(id, m) {
   };
   const lot = (need, build, siteArgs) => { if (st >= need) build(); else if (st === need - 1 && siteArgs) site(...siteArgs); };
   const flat = { flat: 1 };
+  const tall = f => +(f * (0.85 + (hashStr(id + ':haut' + f) % 50) / 100)).toFixed(2);
   // quartier d'affaires
-  place('office', 29, 2, 4, 7, Object.assign({ floors: 4.6, name: `Tour ${cityName}` }, flat)); pave(31, 9);
-  place('office', 34, 3, 5, 6, Object.assign({ floors: 3.6, name: `Centre des affaires de ${cityName}` }, flat)); pave(36, 9);
+  place('office', 29, 2, 4, 7, Object.assign({ floors: tall(4.6), name: `Tour ${cityName}` }, flat)); pave(31, 9);
+  place('office', 34, 3, 5, 6, Object.assign({ floors: tall(3.6), name: `Centre des affaires de ${cityName}` }, flat)); pave(36, 9);
   sign(39, 9, `Quartier des affaires de ${cityName}.`);
-  lot(1, () => { place('office', 43, 2, 4, 7, Object.assign({ floors: 5.2, name: `Tour du Commerce` }, flat)); pave(45, 9); }, [42, 2, 47, 8, 'une nouvelle tour de bureaux']);
-  lot(3, () => { place('office', 48, 3, 4, 6, Object.assign({ floors: 6, name: `Tour Zénith-Affaires` }, flat)); pave(50, 9); }, [48, 3, 51, 8, 'la plus haute tour de la ville']);
+  lot(1, () => { place('office', 43, 2, 4, 7, Object.assign({ floors: tall(5.2), name: `Tour du Commerce` }, flat)); pave(45, 9); }, [42, 2, 47, 8, 'une nouvelle tour de bureaux']);
+  lot(3, () => { place('office', 48, 3, 4, 6, Object.assign({ floors: tall(6), name: `Tour Zénith-Affaires` }, flat)); pave(50, 9); }, [48, 3, 51, 8, 'la plus haute tour de la ville']);
   // centre commercial
   place('mall', 28, 13, 12, 6, Object.assign({ floors: 1.9, name: `Galeries de ${cityName}` }, flat));
   hline(19, 27, 39); sign(27, 12, `Galeries de ${cityName} : boutiques, café et tout pour les dresseurs.`);
   // maisons (10 dès le départ)
-  const houseRows = (xs, rows, lane) => { for (const [ry, ly] of rows) { for (const hx of xs) place('res', hx, ry, 4, 3); if (ly != null) hline(ly, lane[0], lane[1]); } };
+  // certaines parcelles restent des jardins (bassin, arbres, fleurs) : chaque ville a ses propres trous
+  const garden = (gx, gy) => { const G = ['TffT', 'f~~f', 'ffff']; for (let y = 0; y < 3; y++) for (let x = 0; x < 4; x++) t[gy + y][gx + x] = G[y][x]; };
+  const houseRows = (xs, rows, lane) => { for (const [ry, ly] of rows) { for (const hx of xs) { if (hashStr(id + ':jardin' + hx + ',' + ry) % 5 === 0) { ++resN; garden(hx, ry); } else place('res', hx, ry, 4, 3); } if (ly != null) hline(ly, lane[0], lane[1]); } };
   houseRows([28, 33], [[20, 23], [24, 27], [28, null]], [27, 39]);                 // 6 maisons
   houseRows([2, 7], [[23, 26], [27, 30]], [2, 13]);                                  // 4 maisons
   lot(1, () => houseRows([16, 21], [[23, 26], [27, 30]], [14, 27]), [16, 23, 25, 29, 'un lotissement de quatre maisons']);
@@ -127,7 +130,7 @@ function expandCity(id, m) {
     for (let i = 0; i < 10; i++) { const x = ri(R, 2, 12), y = ri(R, 33, 39); if (t[y][x] === '.') t[y][x] = 'f'; }
     sign(3, 33, `Parc de ${cityName}. Merci de ne pas nourrir les Éclos sauvages.`);
   });
-  lot(3, () => { place('office', 43, 33, 4, 6, Object.assign({ floors: 4, name: `Tour Horizon` }, flat)); place('office', 48, 34, 3, 5, Object.assign({ floors: 3.2, name: `Tour Lumière` }, flat)); hline(39, 40, 51); }, [43, 33, 50, 38, 'deux tours de bureaux']);
+  lot(3, () => { place('office', 43, 33, 4, 6, Object.assign({ floors: tall(4), name: `Tour Horizon` }, flat)); place('office', 48, 34, 3, 5, Object.assign({ floors: tall(3.2), name: `Tour Lumière` }, flat)); hline(39, 40, 51); }, [43, 33, 50, 38, 'deux tours de bureaux']);
   // réverbères le long des avenues
   for (let x = W0; x < W - 3; x += 5) for (const y of [9, 12]) if (t[y][x] === '.') t[y][x] = 'L';
   for (let y = H0; y < H - 3; y += 5) for (const x of [12, 15]) if (t[y][x] === '.') t[y][x] = 'L';
@@ -147,6 +150,30 @@ function expandCity(id, m) {
     m.npcs.push({ kind: 'npc', x: s[0], y: s[1], dir: pick(R, ['down', 'left', 'right', 'up']), pal: NPC_PALS[(hashStr(id) + i * 5 + 2) % NPC_PALS.length], text: line, wander: 2 });
   });
   m.signs['12,12'] = (m.signs['12,12'] || def.desc) + ` Aujourd'hui, ${STAGE_NAME[st]}.`;
+  cityVariant(id, m);
+}
+/* ---------- Chaque cité a son propre plan ----------
+   Les quartiers neufs sont retournés (miroir gauche-droite) selon la ville : quartier d'affaires,
+   Galeries et lotissements changent de côté. Le vieux centre, les avenues qui mènent aux sorties
+   et l'orientation des façades (porte au sud) ne bougent pas. */
+const CITY_ZONES = [[28, 51, 2, 30], [16, 51, 33, 39], [2, 26, 23, 30]];
+function cityVariant(id, m) {
+  const v = hashStr(id + ':plan2') % 8; if (!v) return;
+  CITY_ZONES.forEach((z, i) => { if (v & (1 << i)) mirrorZone(id, m, ...z); });
+  m.variant = v;
+}
+function mirrorZone(id, m, x0, x1, y0, y1) {
+  const inZ = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1, fx = x => x0 + x1 - x;
+  for (let y = y0; y <= y1; y++) { const row = m.t[y], seg = row.slice(x0, x1 + 1).reverse(); for (let i = 0; i < seg.length; i++) row[x0 + i] = seg[i]; }
+  const ints = Object.keys(INT).filter(k => INT[k].parent === id && INT[k].door && inZ(...INT[k].door));
+  for (const b of m.buildings) {
+    if (!inZ(b.x, b.y) || !inZ(b.x + b.w - 1, b.y + b.h - 1)) continue;
+    b.x = fx(b.x + b.w - 1); b.door = [fx(b.door[0]), b.door[1]];
+  }
+  for (const k of ints) INT[k].door = [fx(INT[k].door[0]), INT[k].door[1]];
+  for (const w of m.warps) if (inZ(w.x, w.y)) w.x = fx(w.x);
+  for (const n of m.npcs) if (inZ(n.x, n.y)) n.x = fx(n.x);
+  const signs = {}; for (const k in m.signs) { const [x, y] = k.split(',').map(Number); signs[inZ(x, y) ? fx(x) + ',' + y : k] = m.signs[k]; } m.signs = signs;
 }
 
 /* ---------- La ville se régénère quand elle change de taille ---------- */
