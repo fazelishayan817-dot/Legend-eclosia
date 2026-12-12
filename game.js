@@ -643,15 +643,6 @@ const SCRIPTS = {
       } else await say("Choisis une des trois Sphères sur la table.", { speaker: 'Prof. Sauge' });
       return;
     }
-    if (G.badges && G.badges.filter(Boolean).length >= 2 && !G.flags.sauge0) {
-      G.flags.sauge0 = 1;
-      await story([
-        FACE('Prof. Sauge', "Deux badges déjà. Tu sais, j'avais vingt-huit ans quand la Pr Ysée m'a enfin laissé partir sur le terrain. Lierre et moi, on se battait à chaque carrefour."),
-        FACE('Prof. Sauge', "Cette année-là, l'Ordre Somnis voulait capturer Nocturnis et endormir le monde. On l'a arrêté au Mont Éveil, en Brumaire. Le sommet existe toujours, en Éclosia."),
-        FACE('Prof. Sauge', "C'est là que j'ai rempli mon premier carnet. Il est dans la bibliothèque, si tu es curieux·se. Ne te moque pas de mon écriture."),
-      ]);
-      return;
-    }
     if (G.flags.champion1 && !G.flags.sauge1) {
       G.flags.sauge1 = 1;
       await story([

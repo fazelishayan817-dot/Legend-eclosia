@@ -2,7 +2,7 @@
    Code et styles (HTML, JS, CSS) : le réseau d'abord, pour avoir toujours la dernière version ;
    le cache ne sert que sans connexion.
    Images et sons : le cache d'abord (rapide), mis à jour en arrière-plan. */
-const CACHE = 'eclosia-v24';
+const CACHE = 'eclosia-v23';
 const CORE = ['./', 'index.html', 'theme.css', 'data.js', 'game.js', 'battle.js', 'extras.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
