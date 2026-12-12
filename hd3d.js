@@ -735,15 +735,16 @@
   /* ---------- Matières réalistes : murs selon la ville, tuiles en relief, vitres ---------- */
   const WALL_STYLES = {
     neige: ['bois', 'pierre', 'bois'], desert: ['crepi', 'crepi', 'pierre'], plage: ['crepi', 'bois', 'crepi'],
-    volcan: ['pierre', 'brique'], montagne: ['pierre', 'bois', 'pierre', 'crepi'], marais: ['bois', 'colombage'], jungle: ['bois', 'crepi'], def: ['crepi', 'colombage', 'brique', 'pierre', 'bois', 'crepi']
+    volcan: ['pierre', 'brique'], montagne: ['pierre', 'bois', 'pierre', 'crepi'], marais: ['bois', 'colombage'], jungle: ['bois', 'crepi'],
+    envers: ['bois', 'pierre', 'colombage'], cendre: ['pierre', 'brique', 'pierre'], ruine: ['pierre'], abysse: ['pierre'], grotte: ['pierre'], avant: ['crepi', 'bois', 'crepi'], reve: ['crepi'], neo: ['crepi'], unae: ['pierre', 'bois'], tour: ['pierre', 'crepi'], def: ['crepi', 'colombage', 'brique', 'pierre', 'bois', 'crepi']
   };
-  const CREPI = { def: ['#efe6d2', '#f2dcc4', '#e8e0cc', '#f0e4c0', '#e6d8d0'], desert: ['#e8cfa0', '#e2c08a', '#eed8b0'], plage: ['#f6f2ea', '#eef4f2', '#f4ecdc'] };
-  const BOIS = { def: ['#a86a4a', '#8a6a4a', '#6a7a8a', '#9a5a4a', '#c8b89a'], neige: ['#8a4a3a', '#6a5040', '#4a5a6a'], plage: ['#a8c8d8', '#e8d8b8', '#b8d8c0'] };
+  const CREPI = { def: ['#efe6d2', '#f2dcc4', '#e8e0cc', '#f0e4c0', '#e6d8d0'], desert: ['#e8cfa0', '#e2c08a', '#eed8b0'], plage: ['#f6f2ea', '#eef4f2', '#f4ecdc'], avant: ['#f6f2ea', '#eef4f2', '#f4ecdc'], reve: ['#f4dcef', '#dce6f8', '#e8f4e4', '#f8ecd8'], neo: ['#f8f8fa', '#eef6f8', '#f2f8f0'], envers: ['#8a8278', '#7a746e'], tour: ['#e8e2d6'] };
+  const BOIS = { def: ['#a86a4a', '#8a6a4a', '#6a7a8a', '#9a5a4a', '#c8b89a'], neige: ['#8a4a3a', '#6a5040', '#4a5a6a'], plage: ['#a8c8d8', '#e8d8b8', '#b8d8c0'], avant: ['#a8c8d8', '#e8d8b8', '#b8d8c0'], envers: ['#3e3446', '#4a3a3a', '#34403a'], unae: ['#8a6a4a', '#7a5a3a', '#9a7a52'] };
   function wallStyle(b, m) {
     const pal = (m.palAt ? m.palAt(b.x, b.y) : m.pal) || 'def', h = hashStr((m.id || '') + ':' + b.x + ',' + b.y);
     const list = WALL_STYLES[pal] || WALL_STYLES.def, kind = list[h % list.length];
     const pick = (o) => { const l = o[pal] || o.def; return l[(h >>> 4) % l.length]; };
-    return { kind, col: kind === 'crepi' || kind === 'colombage' ? pick(CREPI) : kind === 'bois' ? pick(BOIS) : null, seed: h, dark: pal === 'volcan' };
+    return { kind, col: kind === 'crepi' || kind === 'colombage' ? pick(CREPI) : kind === 'bois' ? pick(BOIS) : null, seed: h, dark: ['volcan', 'envers', 'cendre', 'ruine', 'abysse', 'grotte'].includes(pal) };
   }
   // motif de mur dessiné en unités du monde (sx, sy : pixels par unité) ; renvoie couleur et relief
   function wallPattern(w, h, sx, sy, st, Hw, Wu) {
@@ -1244,6 +1245,7 @@
     const free = [], L = b.x - 0.5 + 0.3, Rr = b.x + b.w - 0.5 - 0.3;
     const okX = (x, half) => Math.abs(x - dc) > 0.7 + half && x - half > L - 0.2 && x + half < Rr + 0.2;
     const house = b.kind === 'house' || b.kind === 'home';
+    if (house && b.bare) return;
     if (house) {
       // boîte aux lettres, haie basse et jardinières de chaque côté de l'allée
       const mx = dc + (R2() < 0.5 ? -0.85 : 0.85);

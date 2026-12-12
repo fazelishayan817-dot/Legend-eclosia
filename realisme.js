@@ -54,10 +54,10 @@ const PASSANT_LINES = [
       if (m && m.kind === 'town' && m.w >= 90) {
         const R = rng(hashStr(id + ':passants')), cells = [];
         for (let y = 2; y < m.h - 2; y++) for (let x = 2; x < m.w - 2; x++) if (PATH(m.t[y][x]) && !m.warps.some(w => w.x === x && w.y === y) && !m.npcs.some(n => n.x === x && n.y === y)) cells.push([x, y]);
-        const N = Math.min(26, Math.floor(cells.length / 70));
+        const N = Math.min(m.passMax != null ? m.passMax : 26, Math.floor(cells.length / 70)), LN = m.passLines || PASSANT_LINES;
         for (let i = 0; i < N && cells.length; i++) {
           const [x, y] = cells.splice(Math.floor(R() * cells.length), 1)[0];
-          m.npcs.push({ kind: 'npc', x, y, dir: ['up', 'down', 'left', 'right'][Math.floor(R() * 4)], pal: NPC_PALS[Math.floor(R() * NPC_PALS.length)], text: PASSANT_LINES[Math.floor(R() * PASSANT_LINES.length)], walk: 1, pace: 0.5 + R() * 0.5 });
+          m.npcs.push({ kind: 'npc', x, y, dir: ['up', 'down', 'left', 'right'][Math.floor(R() * 4)], pal: NPC_PALS[Math.floor(R() * NPC_PALS.length)], text: LN[Math.floor(R() * LN.length)], walk: 1, pace: 0.5 + R() * 0.5 });
         }
       }
     } catch (e) { console.warn('passants', e); }
