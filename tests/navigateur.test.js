@@ -70,6 +70,14 @@ const { chromium } = require('playwright');
     check('antres des Dominants', ow.every(m => (m.dens || []).length >= 6 && m.dens.every(d => m.npcs.some(n => n.kind === 'dominant' && n.domKey === d.key))));
     check('Dominant : espèce et niveau du jour', ow.every(m => m.dens.every(d => { const i = DOMINANTS.denInfo(d.key); return SP[i.sp] && i.lvl >= 5 && i.lvl <= 100; })));
     { const mon = makeMon('rongeot', 20), base = maxHp(mon); mon._boss = DOMINANTS.HPX; check('Dominant : PV doublés', maxHp(mon) === base * 2); }
+    { // lieux des autres mondes : 150 m, toutes les portes atteignables, pas de casino
+      const ids = Object.keys(TOWNS).filter(isGrand); let okAll = ids.length >= 30;
+      for (const id of ids) { const m = getMap(id); if (m.w !== 100 || m.h !== 80 || m.buildings.some(b => b.kind === 'casino')) { okAll = false; continue; }
+        let st = null; for (let y = 0; y < 22 && !st; y++) for (let x = 0; x < 28; x++) if (m.t[y][x] === ',') { st = [x, y]; break; }
+        const seen = new Set([st + '']), q = [st]; let doors = 0;
+        while (q.length) { const [x, y] = q.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const X = x + dx, Y = y + dy, c = m.t[Y] && m.t[Y][X], k = X + ',' + Y; if (c == null || seen.has(k)) continue; seen.add(k); if (c === 'D') { doors++; continue; } if (SOLID.has(c) || c === '~') continue; q.push([X, Y]); } }
+        if (doors !== m.t.flat().filter(c => c === 'D').length) okAll = false; }
+      check('autres mondes : lieux de 150 m', okAll); }
     return out;
   });
   let fail = 0;
