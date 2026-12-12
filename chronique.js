@@ -234,6 +234,7 @@ const FR_ARRIVE = {
     { pic: 'ash', t: "L'Archipel Braise. Les volcans grondent. Sur le quai de Cratère-Nord, deux silhouettes que tu connais t'attendent." },
     FACE('Nox', "Pas de machine, cette fois. Juste moi. J'ai cru que je pourrais diriger le Zénith. Je n'étais qu'une pièce dans le jeu de quelqu'un d'autre."),
     FACE('Oniris', "Moi aussi. On a été payés par le même homme pour se détruire l'un l'autre. Alors on a décidé de faire quelque chose ensemble, pour une fois : garder ce Sceau jusqu'à ton arrivée."),
+    FACE('Oniris', "Tu viens de Bourg-Aurore, n'est-ce pas ? Alors salue Sauge pour moi. Il y a vingt ans, au Sanctuaire de la Nuit, il m'a battu avec un carnet dans la poche. Je ne l'ai jamais oublié."),
     FACE('Nova', "Nox et Oniris, côte à côte. Si on m'avait dit ça il y a deux mois..."),
   ],
 };
@@ -1737,6 +1738,11 @@ const NEW_LORE9 = [
   ['pv6', 'u6', 'journal', "Carnet d'un archiviste du Conseil", "« J'ai rangé moi-même la lettre d'Aurèle dans le carton des affaires classées. Je n'ai rien dit. On m'a dit que c'était de la prudence. Trois semaines plus tard, Nacre n'existait plus. »", "« Je n'arrive plus à rester éveillé sans entendre la mer. Peut-être que le sommeil est la seule chose honnête qui reste. » Signé : O."],
 ];
 NEW_LORE9.forEach(([id, map, k, t, a, b]) => { const L = { id, map, k, t, p: [a, b] }; LORE_TEXTS.push(L); LORE_BY_ID[id] = L; });
+// An -10 : l'aventure de Sauge (Awakening)
+[
+  ['aw1', 't0', 'journal', "Carnet de Sauge, n° 1 (An -10)", "Premier carnet de terrain. La Pr Ysée m'envoie enfin dehors, à vingt-huit ans. Lierre est parti devant, évidemment. Il veut voir Aubéris avant moi.", "Nocturnis existe. Je l'ai vu au Sanctuaire de la Nuit, en Brumaire. L'Ordre Somnis voulait l'enchaîner pour endormir le monde. Oniris m'a regardé comme on regarde un enfant qui ne comprend pas. J'ai gagné quand même."],
+  ['aw2', 'mo_brumaire', 'stele', "Stèle de l'An -10", "En l'An -10, au Mont Éveil, le chercheur Sauge et son ami Lierre ont empêché l'Ordre Somnis d'endormir le monde. Aubéris, Nocturnis et Éveillon se sont montrés à eux au sommet.", "À l'époque, Brumaire n'était qu'une terre de brume au nord des Six Îles. La nuit de la Germination l'a soulevée et soudée aux îles : elle est devenue le cœur d'Éclosia."],
+].forEach(([id, map, k, t, a, b]) => { const L = { id, map, k, t, p: [a, b] }; LORE_TEXTS.push(L); LORE_BY_ID[id] = L; });
 
 /* Unaë : on voit naître la première vague */
 chain2('elio_jeune', async () => {
